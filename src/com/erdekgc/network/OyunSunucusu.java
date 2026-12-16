@@ -162,12 +162,16 @@ public class OyunSunucusu {
                 KomutTipi.SOHBET_GONDER, gonderen, hedefOda, paket.getIcerik());
         MesajPaketi sonuc = sohbetServisi.mesajIsle(dogrulanmisPaket);
 
+        String hedefSonuc = sonuc.getHedef();
         if (sonuc.getKomut() == KomutTipi.HATA) {
             kaynak.mesajGonder(sonuc);
-        } else if (SohbetServisi.VARSAYILAN_GENEL_ODA_ID.equalsIgnoreCase(sonuc.getHedef())) {
+        } else if (SohbetServisi.VARSAYILAN_GENEL_ODA_ID.equalsIgnoreCase(hedefSonuc)) {
             herkeseYayinla(sonuc);
         } else {
-            lobiyeYayinla(sonuc.getHedef(), sonuc);
+            String yayinLobiId = hedefSonuc.startsWith("sohbet-")
+                    ? hedefSonuc.substring("sohbet-".length())
+                    : hedefSonuc;
+            lobiyeYayinla(yayinLobiId, sonuc);
         }
     }
 }
