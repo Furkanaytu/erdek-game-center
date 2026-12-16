@@ -84,6 +84,15 @@ public class OyunIstemcisi {
         gonder(new MesajPaketi(KomutTipi.LOBI_AYRIL, kullaniciAdi, lobiId, "ayril"));
     }
 
+    public void lobiOlustur(String lobiId, String lobiAdi, String oyunAdi, int maxOyuncu) {
+        String icerik = lobiAdi + ";" + oyunAdi + ";" + maxOyuncu;
+        gonder(new MesajPaketi(KomutTipi.LOBI_OLUSTUR, kullaniciAdi, lobiId, icerik));
+    }
+
+    public void lobileriListele() {
+        gonder(new MesajPaketi(KomutTipi.LOBI_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
+    }
+
     public void sohbetGonder(String hedefOda, String mesaj) {
         sohbetGonder(kullaniciAdi, hedefOda, mesaj);
     }

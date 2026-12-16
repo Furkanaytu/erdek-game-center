@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
 
 public class OyunSunucusu {
     private final int port;
@@ -116,6 +117,8 @@ public class OyunSunucusu {
         switch (paket.getKomut()) {
             case GIRIS -> kaynak.mesajGonder(new MesajPaketi(
                     KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(), "Baglanti basarili"));
+            case LOBI_OLUSTUR -> lobiOlusturIsle(kaynak, paket);
+            case LOBI_LISTELE -> lobiListeleIsle(kaynak);
             case LOBI_KATIL -> lobiKatilIsle(kaynak, paket);
             case LOBI_AYRIL -> lobiAyrilIsle(kaynak, paket);
             case SOHBET_GONDER -> sohbetIsle(kaynak, paket);
@@ -173,5 +176,68 @@ public class OyunSunucusu {
                     : hedefSonuc;
             lobiyeYayinla(yayinLobiId, sonuc);
         }
+    }
+    private void lobiOlusturIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        String kurucu = kaynak.getKullaniciAdi();
+        String lobiId = paket.getHedef() == null ? "" : paket.getHedef().trim();
+        String icerik = paket.getIcerik() == null ? "" : paket.getIcerik().trim();
+
+        if (lobiId.isEmpty()) {
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.HATA, "SUNUCU", kurucu, "Lobi ID bos olamaz."));
+            return;
+        }
+        if (lobiServisi.lobiBul(lobiId).isPresent()) {
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.HATA, "SUNUCU", kurucu, "Bu ID ile zaten bir lobi var: " + lobiId));
+            return;
+        }
+
+        String[] parcalar = icerik.split(";", 3);
+        if (parcalar.length < 3 || parcalar[0].isBlank() || parcalar[1].isBlank()) {
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.HATA, "SUNUCU", kurucu, "Gecersiz lobi bilgisi. Format: lobiAdi;oyunAdi;maxOyuncu"));
+            return;
+        }
+
+        int maxOyuncu;
+        try {
+            maxOyuncu = Integer.parseInt(parcalar[2].trim());
+        } catch (NumberFormatException e) {
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.HATA, "SUNUCU", kurucu, "Kapasite gecerli bir sayi olmalidir."));
+            return;
+        }
+
+        try {
+            Lobi olusturulan = lobiServisi.lobiOlustur(
+                    lobiId, parcalar[0].trim(), parcalar[1].trim(), kurucu, maxOyuncu);
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.BASARILI,
+                    kurucu,
+                    olusturulan.getId(),
+                    "Lobi olusturuldu: " + olusturulan));
+        } catch (IllegalArgumentException e) {
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.HATA, "SUNUCU", kurucu, e.getMessage()));
+        }
+    }
+
+    private void lobiListeleIsle(IstemciBaglantisi kaynak) {
+        String alici = kaynak.getKullaniciAdi();
+        List<Lobi> acikLobiler = lobiServisi.acikLobileriListele();
+
+        if (acikLobiler.isEmpty()) {
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.LOBI_LISTELE, "SUNUCU", alici, "Aktif acik lobi bulunmuyor."));
+            return;
+        }
+
+        String ozet = acikLobiler.stream()
+                .map(l -> "[" + l.getId() + "] " + l.toString() + " - Kurucu: " + l.getKurucuId())
+                .collect(Collectors.joining(" ; "));
+
+        kaynak.mesajGonder(new MesajPaketi(
+                KomutTipi.LOBI_LISTELE, "SUNUCU", alici, ozet));
     }
 }

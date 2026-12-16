@@ -6,6 +6,8 @@ public enum KomutTipi {
     SOHBET_AL,
     LOBI_KATIL,
     LOBI_AYRIL,
+    LOBI_OLUSTUR,
+    LOBI_LISTELE,
     BASARILI,
     HATA
 }

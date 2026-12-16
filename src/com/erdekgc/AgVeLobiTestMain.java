@@ -1,5 +1,6 @@
 package com.erdekgc;
 
+import com.erdekgc.network.KomutTipi;
 import com.erdekgc.network.MesajPaketi;
 import com.erdekgc.network.OyunIstemcisi;
 import com.erdekgc.network.OyunSunucusu;
@@ -18,9 +19,6 @@ public class AgVeLobiTestMain {
         SohbetOdasiDepo sohbetDepo = new SohbetOdasiDepo();
         SohbetServisi sohbetServisi = new SohbetServisi(sohbetDepo, lobiDepo);
         LobiServisi lobiServisi = new LobiServisi(lobiDepo);
-
-        // Furkan kurucu olarak lobi-1'i acar (kurucu otomatik lobide baslar)
-        lobiServisi.lobiOlustur("lobi-1", "CS2 Turnuva Odasi", "CS2", "furkan", 4);
 
         OyunSunucusu sunucu = new OyunSunucusu(port, sohbetServisi, lobiServisi);
         Thread sunucuThread = new Thread(() -> {
@@ -47,6 +45,14 @@ public class AgVeLobiTestMain {
 
         Thread.sleep(200);
 
+        // Furkan ag uzerinden dinamik olarak yeni lobi olusturuyor
+        furkan.lobiOlustur("lobi-1", "CS2 Turnuva Odasi", "CS2", 4);
+        Thread.sleep(200);
+
+        // Ahmet acik lobileri sunucudan listeliyor
+        ahmet.lobileriListele();
+        Thread.sleep(200);
+
         // Ahmet lobi-1'e katiliyor
         ahmet.lobiyeKatil("lobi-1");
         Thread.sleep(200);
@@ -68,6 +74,7 @@ public class AgVeLobiTestMain {
 
         System.out.println("\n--- Genel Sohbet Gecmisi ---");
         sohbetServisi.sonMesajlariGetir("genel").forEach(System.out::println);
+
         Thread.sleep(200);
         furkan.kapat();
         ahmet.kapat();
@@ -75,6 +82,14 @@ public class AgVeLobiTestMain {
     }
 
     private static synchronized void yazdir(String alici, MesajPaketi paket) {
+        if (paket.getKomut() == KomutTipi.LOBI_LISTELE) {
+            System.out.println("[" + alici + " <- LOBI_LISTELE]");
+            for (String satir : paket.getIcerik().split(" ; ")) {
+                System.out.println("   * " + satir);
+            }
+            return;
+        }
+
         System.out.println("[" + alici + " <- " + paket.getKomut() + "] "
                 + paket.getGonderen() + " -> " + paket.getHedef() + " : " + paket.getIcerik());
     }
