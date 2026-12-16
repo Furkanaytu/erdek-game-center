@@ -105,7 +105,8 @@ public class OyunSunucusu {
         }
         Set<String> uyeler = lobiOpt.get().getOyuncular();
         for (IstemciBaglantisi istemci : bagliIstemciler) {
-            if (uyeler.contains(istemci.getKullaniciAdi())) {
+            String bagliKullanici = istemci.getKullaniciAdi();
+            if(bagliKullanici != null && uyeler.stream().anyMatch(u -> u.equalsIgnoreCase(bagliKullanici.trim()))){
                 istemci.mesajGonder(paket);
             }
         }

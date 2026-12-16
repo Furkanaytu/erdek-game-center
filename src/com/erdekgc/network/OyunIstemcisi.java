@@ -15,10 +15,15 @@ public class OyunIstemcisi {
     private PrintWriter cikis;
     private Consumer<MesajPaketi> paketDinleyici;
     private volatile boolean bagli;
+    private String kullaniciAdi = "MISAFIR";
 
     public OyunIstemcisi(String host, int port) {
         this.host = host;
         this.port = port;
+    }
+
+    public String getKullaniciAdi() {
+        return kullaniciAdi;
     }
 
     public void setPaketDinleyici(Consumer<MesajPaketi> paketDinleyici) {
@@ -65,7 +70,22 @@ public class OyunIstemcisi {
     }
 
     public void girisYap(String kullaniciAdi) {
-        gonder(new MesajPaketi(KomutTipi.GIRIS, kullaniciAdi, "SUNUCU", "giris"));
+        if (kullaniciAdi != null && !kullaniciAdi.isBlank()) {
+            this.kullaniciAdi = kullaniciAdi.trim();
+        }
+        gonder(new MesajPaketi(KomutTipi.GIRIS, this.kullaniciAdi, "SUNUCU", "giris"));
+    }
+
+    public void lobiyeKatil(String lobiId) {
+        gonder(new MesajPaketi(KomutTipi.LOBI_KATIL, kullaniciAdi, lobiId, "katil"));
+    }
+
+    public void lobidenAyril(String lobiId) {
+        gonder(new MesajPaketi(KomutTipi.LOBI_AYRIL, kullaniciAdi, lobiId, "ayril"));
+    }
+
+    public void sohbetGonder(String hedefOda, String mesaj) {
+        sohbetGonder(kullaniciAdi, hedefOda, mesaj);
     }
 
     public void sohbetGonder(String gonderen, String hedefOda, String mesaj) {
