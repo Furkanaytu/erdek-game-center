@@ -1,5 +1,7 @@
 package com.erdekgc.network;
 
+import com.erdekgc.model.enums.Rol;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -12,6 +14,8 @@ public class IstemciBaglantisi implements Runnable {
     private final OyunSunucusu sunucu;
     private PrintWriter cikis;
     private String kullaniciAdi = "MISAFIR";
+    private Rol rol;
+    private boolean girisYapildi;
 
     public IstemciBaglantisi(Socket soket, OyunSunucusu sunucu) {
         this.soket = soket;
@@ -20,6 +24,28 @@ public class IstemciBaglantisi implements Runnable {
 
     public String getKullaniciAdi() {
         return kullaniciAdi;
+    }
+
+    public void setKullaniciAdi(String kullaniciAdi) {
+        if (kullaniciAdi != null && !kullaniciAdi.isBlank()) {
+            this.kullaniciAdi = kullaniciAdi.trim();
+        }
+    }
+
+    public Rol getRol() {
+        return rol;
+    }
+
+    public void setRol(Rol rol) {
+        this.rol = rol;
+    }
+
+    public boolean isGirisYapildi() {
+        return girisYapildi;
+    }
+
+    public void setGirisYapildi(boolean girisYapildi) {
+        this.girisYapildi = girisYapildi;
     }
 
     public void mesajGonder(MesajPaketi paket) {
@@ -46,10 +72,6 @@ public class IstemciBaglantisi implements Runnable {
                 }
 
                 MesajPaketi paket = paketOpt.get();
-                if (paket.getKomut() == KomutTipi.GIRIS && paket.getGonderen() != null && !paket.getGonderen().isBlank()) {
-                    this.kullaniciAdi = paket.getGonderen().trim();
-                }
-
                 sunucu.paketAlindi(this, paket);
             }
         } catch (IOException e) {

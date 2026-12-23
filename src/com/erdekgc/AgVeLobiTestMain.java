@@ -57,7 +57,7 @@ public class AgVeLobiTestMain {
         furkan.baglan();
         ahmet.baglan();
 
-        furkan.girisYap("furkan");
+        furkan.girisYap("furkan", "1234");
         ahmet.girisYap("ahmet");
         Thread.sleep(200);
 

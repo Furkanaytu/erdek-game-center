@@ -89,6 +89,22 @@ public class OyunIstemcisi {
         gonder(new MesajPaketi(KomutTipi.URUN_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
     }
 
+    public void girisYap(String kullaniciAdi, String sifre) {
+        if (kullaniciAdi != null && !kullaniciAdi.isBlank()) {
+            this.kullaniciAdi = kullaniciAdi.trim();
+        }
+        gonder(new MesajPaketi(KomutTipi.GIRIS, this.kullaniciAdi, "SUNUCU", sifre == null ? "" : sifre));
+    }
+
+    public void kayitOl(String kullaniciAdi, String sifre, double baslangicBakiye) {
+        String icerik = kullaniciAdi + ":" + sifre + ":" + baslangicBakiye;
+        gonder(new MesajPaketi(KomutTipi.KAYIT_OL, this.kullaniciAdi, "SUNUCU", icerik));
+    }
+
+    public void bakiyeGor() {
+        gonder(new MesajPaketi(KomutTipi.BAKIYE_GOR, this.kullaniciAdi, "SUNUCU", "bakiye"));
+    }
+
     public void siparisVer(String urunId, String adet) {
         gonder(new MesajPaketi(KomutTipi.SIPARIS_VER, kullaniciAdi, urunId + ":" + adet, "siparis"));
     }

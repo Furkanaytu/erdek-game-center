@@ -152,8 +152,9 @@ public class OyunSunucusu {
 
     public void paketAlindi(IstemciBaglantisi kaynak, MesajPaketi paket) {
         switch (paket.getKomut()) {
-            case GIRIS -> kaynak.mesajGonder(new MesajPaketi(
-                    KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(), "Baglanti basarili"));
+            case GIRIS -> girisIsle(kaynak, paket);
+            case KAYIT_OL -> kayitOlIsle(kaynak, paket);
+            case BAKIYE_GOR -> bakiyeGorIsle(kaynak);
             case LOBI_OLUSTUR -> lobiOlusturIsle(kaynak, paket);
             case LOBI_LISTELE -> lobiListeleIsle(kaynak);
             case LOBI_KATIL -> lobiKatilIsle(kaynak, paket);
@@ -369,5 +370,79 @@ public class OyunSunucusu {
         } catch (Exception e) {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), e.getMessage()));
         }
+    }
+    private void girisIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        String kullaniciAdi = paket.getGonderen() == null ? "" : paket.getGonderen().trim();
+        String sifre = paket.getIcerik() == null ? "" : paket.getIcerik().trim();
+
+        if (kullaniciServisi == null) {
+            kaynak.setKullaniciAdi(kullaniciAdi);
+            kaynak.setGirisYapildi(true);
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(), "Baglanti basarili"));
+            return;
+        }
+
+        if (!kullaniciServisi.girisDogrula(kullaniciAdi, sifre)) {
+            kaynak.setGirisYapildi(false);
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kullaniciAdi, "Kullanici adi veya sifre hatali."));
+            return;
+        }
+
+        kullaniciServisi.adaGoreBul(kullaniciAdi).ifPresent(k -> {
+            kaynak.setKullaniciAdi(k.getKullaniciAdi());
+            kaynak.setRol(k.getRol());
+            kaynak.setGirisYapildi(true);
+        });
+
+        kaynak.mesajGonder(new MesajPaketi(
+                KomutTipi.BASARILI,
+                "SUNUCU",
+                kaynak.getKullaniciAdi(),
+                "Giris basarili (" + kaynak.getRol() + ")"));
+    }
+
+    private void kayitOlIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (kullaniciServisi == null) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Kullanici servisi aktif degil."));
+            return;
+        }
+        String[] parcalar = (paket.getIcerik() == null ? "" : paket.getIcerik()).split(":", 3);
+        if (parcalar.length < 2 || parcalar[0].isBlank() || parcalar[1].isBlank()) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Format: kullaniciAdi:sifre[:bakiye]"));
+            return;
+        }
+        try {
+            String yeniAd = parcalar[0].trim();
+            String sifre = parcalar[1].trim();
+            double bakiye = parcalar.length >= 3 ? Double.parseDouble(parcalar[2].trim()) : 0.0;
+            String id = "U-" + System.currentTimeMillis();
+            kullaniciServisi.uyeKaydet(id, yeniAd, sifre, com.erdekgc.model.enums.UyelikTipi.ECO, bakiye);
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", yeniAd, "Uyelik olusturuldu."));
+        } catch (Exception e) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), e.getMessage()));
+        }
+    }
+
+    private void bakiyeGorIsle(IstemciBaglantisi kaynak) {
+        if (!girisKontrol(kaynak) || kullaniciServisi == null) {
+            return;
+        }
+        kullaniciServisi.adaGoreBul(kaynak.getKullaniciAdi()).ifPresentOrElse(k -> {
+            if (k instanceof com.erdekgc.model.Uye uye) {
+                kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(),
+                        String.format("Mevcut bakiye (%s): %.2f TL", uye.getUyelikTipi(), uye.getBakiye())));
+            } else {
+                kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(),
+                        "Yonetici hesabi (" + k.getRol() + ")"));
+            }
+        }, () -> kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Kullanici bulunamadi.")));
+    }
+
+    private boolean girisKontrol(IstemciBaglantisi kaynak) {
+        if (kullaniciServisi != null && !kaynak.isGirisYapildi()) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Once giris yapmalisiniz."));
+            return false;
+        }
+        return true;
     }
 }

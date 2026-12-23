@@ -2,6 +2,8 @@ package com.erdekgc.network;
 
 public enum KomutTipi {
     GIRIS,
+    KAYIT_OL,
+    BAKIYE_GOR,
     SOHBET_GONDER,
     SOHBET_AL,
     LOBI_KATIL,
