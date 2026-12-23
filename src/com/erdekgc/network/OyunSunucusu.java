@@ -16,10 +16,7 @@ import com.erdekgc.service.TurnuvaServisi;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
@@ -186,6 +183,7 @@ public class OyunSunucusu {
             case SIPARIS_LISTELE -> siparisListeleAdminIsle(kaynak);
             case SIPARIS_DURUM_GUNCELLE -> siparisDurumGuncelleIsle(kaynak, paket);
             case TURNUVA_DURUM_GUNCELLE -> turnuvaDurumGuncelleIsle(kaynak, paket);
+            case RAPOR_GOR -> raporGorIsle(kaynak);
             default -> kaynak.mesajGonder(new MesajPaketi(
                     KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Desteklenmeyen komut: " + paket.getKomut()));
         }
@@ -629,6 +627,63 @@ public class OyunSunucusu {
         } catch (Exception e) {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), e.getMessage()));
         }
+    }
+
+    private void raporGorIsle(IstemciBaglantisi kaynak) {
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
+        if (kaynak.getRol() != Rol.ADMIN) {
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(),
+                    "Bu islem icin ADMIN yetkisi gerekli."));
+            return;
+        }
+
+        double toplamSiparisCiro = 0.0;
+        int toplamSiparis = 0;
+        int iptalSiparis = 0;
+        String enCokSatanUrun = "-";
+
+        if (siparisServisi != null) {
+            var tumSiparisler = siparisServisi.tumSiparisler();
+            toplamSiparis = tumSiparisler.size();
+
+            var gecerliSiparisler = tumSiparisler.stream()
+                    .filter(s -> s.getDurum() != com.erdekgc.model.enums.SiparisDurumu.IPTAL)
+                    .toList();
+
+            iptalSiparis = toplamSiparis - gecerliSiparisler.size();
+            toplamSiparisCiro = gecerliSiparisler.stream()
+                    .mapToDouble(com.erdekgc.model.Siparis::getTutar)
+                    .sum();
+
+            enCokSatanUrun = gecerliSiparisler.stream()
+                    .collect(Collectors.groupingBy(
+                            com.erdekgc.model.Siparis::getUrunAdi,
+                            Collectors.summingInt(com.erdekgc.model.Siparis::getAdet)))
+                    .entrySet().stream()
+                    .max(Map.Entry.comparingByValue())
+                    .map(e -> e.getKey() + " (" + e.getValue() + " adet)")
+                    .orElse("-");
+        }
+
+        int turnuvaSayisi = 0;
+        int toplamKatilimci = 0;
+        if (turnuvaServisi != null) {
+            var turnuvalar = turnuvaServisi.siraliListele();
+            turnuvaSayisi = turnuvalar.size();
+            toplamKatilimci = turnuvalar.stream()
+                    .mapToInt(t -> t.getKatilimcilar().size())
+                    .sum();
+        }
+
+        String rapor = String.format(
+                "Siparis: %d (Iptal: %d) | Ciro: %.2f TL | En Cok Satan: %s | Turnuva: %d (Katilimci: %d)",
+                toplamSiparis, iptalSiparis, toplamSiparisCiro, enCokSatanUrun, turnuvaSayisi, toplamKatilimci);
+
+        kaynak.mesajGonder(new MesajPaketi(
+                KomutTipi.RAPOR_GOR, "SUNUCU", kaynak.getKullaniciAdi(), rapor));
     }
 
     private boolean girisKontrol(IstemciBaglantisi kaynak) {

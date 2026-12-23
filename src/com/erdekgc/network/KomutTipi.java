@@ -23,6 +23,7 @@ public enum KomutTipi {
     SIPARIS_LISTELE,
     SIPARIS_DURUM_GUNCELLE,
     TURNUVA_DURUM_GUNCELLE,
+    RAPOR_GOR,
     BASARILI,
     HATA
 }

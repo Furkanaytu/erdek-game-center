@@ -60,6 +60,10 @@ public class KonsolMenu {
                 case "16" -> turnuvaOlusturEkrani(scanner);
                 case "17" -> turnuvayaKatilEkrani(scanner);
                 case "18" -> kayitOlEkrani(scanner);
+                case "19" -> istemci.tumSiparisleriListele();
+                case "20" -> siparisDurumGuncelleEkrani(scanner);
+                case "21" -> turnuvaDurumGuncelleEkrani(scanner);
+                case "22" -> istemci.raporGor();
                 case "0" -> {
                     calisiyor = false;
                     istemci.kapat();
@@ -79,6 +83,8 @@ public class KonsolMenu {
         System.out.println("4) Lobi Sohbeti           10) Kafe Urunlerini Listele  16) Turnuva Olustur (Admin)");
         System.out.println("5) Genel Sohbet           11) Kafe Siparisi Ver        17) Turnuvaya Katil");
         System.out.println("6) Lobiden Ayril          12) Bakiye Yukle             18) Kayit Ol");
+        System.out.println("19) Tum Siparisler (Admin) 20) Siparis Durum Guncelle (Admin) 21) Turnuva Durum Guncelle (Admin)");
+        System.out.println("22) Gunluk Rapor / Kasa Ozeti (Admin)");
         System.out.println("0) Cikis");
         System.out.print("Seciminiz: ");
     }
@@ -211,6 +217,26 @@ public class KonsolMenu {
         }
     }
 
+    private void siparisDurumGuncelleEkrani(Scanner scanner) {
+        System.out.print("Siparis ID (orn. S-...): ");
+        String siparisId = scanner.nextLine().trim();
+        System.out.print("Yeni Durum (BEKLIYOR / HAZIRLANIYOR / TESLIM_EDILDI / IPTAL): ");
+        String yeniDurum = scanner.nextLine().trim().toUpperCase();
+        if (!siparisId.isEmpty() && !yeniDurum.isEmpty()) {
+            istemci.siparisDurumGuncelle(siparisId, yeniDurum);
+        }
+    }
+
+    private void turnuvaDurumGuncelleEkrani(Scanner scanner) {
+        System.out.print("Turnuva ID (orn. T-1): ");
+        String turnuvaId = scanner.nextLine().trim();
+        System.out.print("Yeni Durum (KAYIT_ACIK / DEVAM_EDIYOR / TAMAMLANDI / IPTAL): ");
+        String yeniDurum = scanner.nextLine().trim().toUpperCase();
+        if (!turnuvaId.isEmpty() && !yeniDurum.isEmpty()) {
+            istemci.turnuvaDurumGuncelle(turnuvaId, yeniDurum);
+        }
+    }
+
     private void kayitOlEkrani(Scanner scanner) {
         System.out.print("Yeni Kullanici Adi: ");
         String kullaniciAdi = scanner.nextLine().trim();
@@ -235,6 +261,7 @@ public class KonsolMenu {
                 || paket.getKomut() == KomutTipi.MASA_LISTELE
                 || paket.getKomut() == KomutTipi.URUN_LISTELE
                 || paket.getKomut() == KomutTipi.SIPARISLERIM
+                || paket.getKomut() == KomutTipi.SIPARIS_LISTELE
                 || paket.getKomut() == KomutTipi.TURNUVA_LISTELE) {
             System.out.println("[" + paket.getKomut().name() + "]");
             for (String satir : paket.getIcerik().split(" ; ")) {

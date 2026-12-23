@@ -174,6 +174,10 @@ public class OyunIstemcisi {
         gonder(new MesajPaketi(KomutTipi.TURNUVA_DURUM_GUNCELLE, kullaniciAdi, turnuvaId, yeniDurum));
     }
 
+    public void raporGor() {
+        gonder(new MesajPaketi(KomutTipi.RAPOR_GOR, kullaniciAdi, "SUNUCU", "rapor"));
+    }
+
     public void kapat() {
         bagli = false;
         try {
