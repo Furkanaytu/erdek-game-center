@@ -10,6 +10,7 @@ import java.util.Scanner;
 public class KonsolMenu {
     private final OyunIstemcisi istemci;
     private volatile String aktifLobiId;
+    private volatile String bekleyenLobiId;
 
     public KonsolMenu(String host, int port) {
         this.istemci = new OyunIstemcisi(host, port);
@@ -26,7 +27,7 @@ public class KonsolMenu {
             return;
         }
 
-        System.out.print("Kullanici adiniz: ");
+        System.out.print("Kullanici adiniz (orn. furkan): ");
         String kullaniciAdi = scanner.nextLine().trim();
         if (kullaniciAdi.isEmpty()) {
             kullaniciAdi = "misafir";
@@ -45,6 +46,12 @@ public class KonsolMenu {
                 case "4" -> lobiSohbetEkrani(scanner);
                 case "5" -> genelSohbetEkrani(scanner);
                 case "6" -> lobidenAyrilEkrani();
+                case "7" -> istemci.masalariListele();
+                case "8" -> masaAcEkrani(scanner);
+                case "9" -> masaKapatEkrani(scanner);
+                case "10" -> istemci.urunleriListele();
+                case "11" -> siparisVerEkrani(scanner);
+                case "12" -> bakiyeYukleEkrani(scanner);
                 case "0" -> {
                     calisiyor = false;
                     istemci.kapat();
@@ -58,12 +65,12 @@ public class KonsolMenu {
     private void menuyuYazdir(String kullaniciAdi) {
         String lobiDurumu = (aktifLobiId == null) ? "Yok" : aktifLobiId;
         System.out.println("\n--- ERDEK GAME CENTER | Kullanici: " + kullaniciAdi + " | Aktif Lobi: " + lobiDurumu + " ---");
-        System.out.println("1) Acik Lobileri Listele");
-        System.out.println("2) Yeni Lobi Olustur");
-        System.out.println("3) Lobiye Katil");
-        System.out.println("4) Lobi Sohbetine Mesaj Gonder");
-        System.out.println("5) Genel Sohbete Mesaj Gonder");
-        System.out.println("6) Aktif Lobiden Ayril");
+        System.out.println("1) Acik Lobileri Listele   7) Masalari Listele");
+        System.out.println("2) Yeni Lobi Olustur       8) Masa Ac");
+        System.out.println("3) Lobiye Katil            9) Masa Kapat & Tahsil Et");
+        System.out.println("4) Lobi Sohbeti           10) Kafe Urunlerini Listele");
+        System.out.println("5) Genel Sohbet           11) Kafe Siparisi Ver");
+        System.out.println("6) Lobiden Ayril          12) Bakiye Yukle");
         System.out.println("0) Cikis");
         System.out.print("Seciminiz: ");
     }
@@ -71,20 +78,17 @@ public class KonsolMenu {
     private void lobiOlusturEkrani(Scanner scanner) {
         System.out.print("Lobi ID (orn. lobi-1): ");
         String lobiId = scanner.nextLine().trim();
-
         System.out.print("Lobi Adi: ");
         String lobiAdi = scanner.nextLine().trim();
-
         System.out.print("Oyun Adi: ");
         String oyunAdi = scanner.nextLine().trim();
-
         System.out.print("Maksimum Oyuncu Sayisi: ");
         String kapasiteStr = scanner.nextLine().trim();
 
         try {
             int maxOyuncu = Integer.parseInt(kapasiteStr);
+            bekleyenLobiId = lobiId;
             istemci.lobiOlustur(lobiId, lobiAdi, oyunAdi, maxOyuncu);
-            this.aktifLobiId = lobiId;
         } catch (NumberFormatException e) {
             System.out.println("Kapasite sayisal bir deger olmalidir.");
         }
@@ -94,8 +98,8 @@ public class KonsolMenu {
         System.out.print("Katilmak istediginiz Lobi ID: ");
         String lobiId = scanner.nextLine().trim();
         if (!lobiId.isEmpty()) {
+            bekleyenLobiId = lobiId;
             istemci.lobiyeKatil(lobiId);
-            this.aktifLobiId = lobiId;
         }
     }
 
@@ -132,14 +136,59 @@ public class KonsolMenu {
         aktifLobiId = null;
     }
 
+    private void masaAcEkrani(Scanner scanner) {
+        System.out.print("Acilacak Masa No: ");
+        String masaNo = scanner.nextLine().trim();
+        if (!masaNo.isEmpty()) {
+            istemci.masaAc(masaNo);
+        }
+    }
+
+    private void masaKapatEkrani(Scanner scanner) {
+        System.out.print("Kapatilacak Masa No: ");
+        String masaNo = scanner.nextLine().trim();
+        System.out.print("Gecen Sure (dakika): ");
+        String dakika = scanner.nextLine().trim();
+        if (!masaNo.isEmpty() && !dakika.isEmpty()) {
+            istemci.masaKapat(masaNo, dakika);
+        }
+    }
+
+    private void siparisVerEkrani(Scanner scanner) {
+        System.out.print("Urun ID (orn. U-1): ");
+        String urunId = scanner.nextLine().trim();
+        System.out.print("Adet: ");
+        String adet = scanner.nextLine().trim();
+        if (!urunId.isEmpty() && !adet.isEmpty()) {
+            istemci.siparisVer(urunId, adet);
+        }
+    }
+
+    private void bakiyeYukleEkrani(Scanner scanner) {
+        System.out.print("Yuklenecek Tutar (TL): ");
+        String tutar = scanner.nextLine().trim();
+        if (!tutar.isEmpty()) {
+            istemci.bakiyeYukle(tutar);
+        }
+    }
+
     private synchronized void gelenPaketiYazdir(MesajPaketi paket) {
         System.out.println();
-        if (paket.getKomut() == KomutTipi.LOBI_LISTELE) {
-            System.out.println("[LOBI LISTESI]");
+        if (paket.getKomut() == KomutTipi.LOBI_LISTELE
+                || paket.getKomut() == KomutTipi.MASA_LISTELE
+                || paket.getKomut() == KomutTipi.URUN_LISTELE) {
+            System.out.println("[" + paket.getKomut().name() + "]");
             for (String satir : paket.getIcerik().split(" ; ")) {
                 System.out.println("  * " + satir);
             }
             return;
+        }
+
+        if (paket.getKomut() == KomutTipi.BASARILI && bekleyenLobiId != null) {
+            aktifLobiId = bekleyenLobiId;
+            bekleyenLobiId = null;
+        } else if (paket.getKomut() == KomutTipi.HATA) {
+            bekleyenLobiId = null;
         }
 
         String gonderen = (paket.getGonderen() == null || paket.getGonderen().isBlank())

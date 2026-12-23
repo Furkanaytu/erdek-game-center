@@ -69,6 +69,34 @@ public class OyunIstemcisi {
         cikis.println(MesajSerilestirici.kodla(paket));
     }
 
+    public void mesajGonder(MesajPaketi paket) {
+        gonder(paket);
+    }
+
+    public void masalariListele() {
+        gonder(new MesajPaketi(KomutTipi.MASA_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
+    }
+
+    public void masaAc(String masaNo) {
+        gonder(new MesajPaketi(KomutTipi.MASA_AC, kullaniciAdi, masaNo, "ac"));
+    }
+
+    public void masaKapat(String masaNo, String dakika) {
+        gonder(new MesajPaketi(KomutTipi.MASA_KAPAT, kullaniciAdi, masaNo + ":" + dakika, "kapat"));
+    }
+
+    public void urunleriListele() {
+        gonder(new MesajPaketi(KomutTipi.URUN_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
+    }
+
+    public void siparisVer(String urunId, String adet) {
+        gonder(new MesajPaketi(KomutTipi.SIPARIS_VER, kullaniciAdi, urunId + ":" + adet, "siparis"));
+    }
+
+    public void bakiyeYukle(String tutar) {
+        gonder(new MesajPaketi(KomutTipi.BAKIYE_YUKLE, kullaniciAdi, tutar, "bakiye"));
+    }
+
     public void girisYap(String kullaniciAdi) {
         if (kullaniciAdi != null && !kullaniciAdi.isBlank()) {
             this.kullaniciAdi = kullaniciAdi.trim();
