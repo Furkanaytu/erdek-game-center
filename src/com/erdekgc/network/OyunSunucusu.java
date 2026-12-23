@@ -183,6 +183,9 @@ public class OyunSunucusu {
             case TURNUVA_LISTELE -> turnuvaListeleIsle(kaynak);
             case TURNUVA_OLUSTUR -> turnuvaOlusturIsle(kaynak, paket);
             case TURNUVA_KATIL -> turnuvaKatilIsle(kaynak, paket);
+            case SIPARIS_LISTELE -> siparisListeleAdminIsle(kaynak);
+            case SIPARIS_DURUM_GUNCELLE -> siparisDurumGuncelleIsle(kaynak, paket);
+            case TURNUVA_DURUM_GUNCELLE -> turnuvaDurumGuncelleIsle(kaynak, paket);
             default -> kaynak.mesajGonder(new MesajPaketi(
                     KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Desteklenmeyen komut: " + paket.getKomut()));
         }
@@ -569,6 +572,60 @@ public class OyunSunucusu {
         try {
             String sonuc = turnuvaServisi.katil(paket.getHedef().trim(), kaynak.getKullaniciAdi());
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(), sonuc));
+        } catch (Exception e) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), e.getMessage()));
+        }
+    }
+
+    private void siparisListeleAdminIsle(IstemciBaglantisi kaynak) {
+        if (!girisKontrol(kaynak) || siparisServisi == null) {
+            return;
+        }
+        if (kaynak.getRol() != Rol.ADMIN) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Bu islem icin ADMIN yetkisi gerekli."));
+            return;
+        }
+        String ozet = siparisServisi.tumSiparisler().stream()
+                .map(Object::toString)
+                .collect(Collectors.joining(" ; "));
+        kaynak.mesajGonder(new MesajPaketi(
+                KomutTipi.SIPARIS_LISTELE, "SUNUCU", kaynak.getKullaniciAdi(),
+                ozet.isEmpty() ? "Kayitli siparis yok." : ozet));
+    }
+
+    private void siparisDurumGuncelleIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (!girisKontrol(kaynak) || siparisServisi == null) {
+            return;
+        }
+        if (kaynak.getRol() != Rol.ADMIN) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Bu islem icin ADMIN yetkisi gerekli."));
+            return;
+        }
+        try {
+            // hedef: siparisId, icerik: HAZIRLANIYOR / TESLIM_EDILDI / IPTAL
+            String siparisId = paket.getHedef().trim();
+            var yeniDurum = com.erdekgc.model.enums.SiparisDurumu.valueOf(paket.getIcerik().trim().toUpperCase());
+            var guncel = siparisServisi.durumGuncelle(siparisId, yeniDurum);
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(), "Siparis guncellendi: " + guncel));
+        } catch (Exception e) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), e.getMessage()));
+        }
+    }
+
+    private void turnuvaDurumGuncelleIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (!girisKontrol(kaynak) || turnuvaServisi == null) {
+            return;
+        }
+        if (kaynak.getRol() != Rol.ADMIN) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Bu islem icin ADMIN yetkisi gerekli."));
+            return;
+        }
+        try {
+            // hedef: turnuvaId, icerik: DEVAM_EDIYOR / TAMAMLANDI / IPTAL
+            String turnuvaId = paket.getHedef().trim();
+            var yeniDurum = com.erdekgc.model.enums.TurnuvaDurumu.valueOf(paket.getIcerik().trim().toUpperCase());
+            var guncel = turnuvaServisi.durumDegistir(turnuvaId, yeniDurum);
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(), "Turnuva guncellendi: " + guncel));
         } catch (Exception e) {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), e.getMessage()));
         }

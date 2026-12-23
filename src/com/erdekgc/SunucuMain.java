@@ -26,13 +26,27 @@ public class SunucuMain {
 
         DemoVeriYukleyici.yukle(kullaniciServisi, masaServisi, siparisServisi);
 
+        VeriKalicilikServisi kalicilikServisi = new VeriKalicilikServisi(
+                java.nio.file.Path.of("data"), siparisDepo, turnuvaDepo);
+        try {
+            kalicilikServisi.yukleHepsi();
+            System.out.println("Kayitli siparis ve turnuva verileri yuklendi.");
+        } catch (IOException e) {
+            System.out.println("Veri yukleme uyarisi: " + e.getMessage());
+        }
+
         OyunSunucusu sunucu = new OyunSunucusu(
                 port, sohbetServisi, lobiServisi, kullaniciServisi, masaServisi, siparisServisi);
 
         sunucu.setTurnuvaServisi(turnuvaServisi);
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            System.out.println("\nSunucu kapatiliyor...");
+            System.out.println("\nSunucu kapatiliyor, veriler kaydediliyor...");
+            try {
+                kalicilikServisi.kaydetHepsi();
+            } catch (IOException e) {
+                System.out.println("Veri kaydetme hatasi: " + e.getMessage());
+            }
             sunucu.durdur();
         }));
 
