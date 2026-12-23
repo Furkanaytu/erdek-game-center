@@ -50,30 +50,39 @@ public class MasaServisi {
         return "Masa #" + masaNo + " " + kullaniciAdi + " icin acildi.";
     }
 
-    public String masaKapatVeTahsilEt(int masaNo, int dakika) {
-        Bilgisayar masa = bilgisayarDepo.masaNoIleBul(masaNo)
-                .orElseThrow(() -> new IllegalArgumentException("Masa bulunamadi: #" + masaNo));
-        if (masa.getDurum() != MasaDurumu.DOLU) {
-            throw new IllegalStateException("Masa #" + masaNo + " zaten acik degil.");
+    public synchronized String masaKapatVeTahsilEt(int masaNo, int dakika) {
+        if (dakika <= 0) {
+            throw new IllegalArgumentException("Kullanim suresi en az 1 dakika olmalidir.");
         }
 
-        String aktifKullanici = aktifMasaKullanicilari.remove(masaNo);
+        Bilgisayar masa = bilgisayarDepo.masaNoIleBul(masaNo)
+                .orElseThrow(() -> new IllegalArgumentException("Masa bulunamadi: #" + masaNo));
+
+        String kullaniciAdi = aktifMasaKullanicilari.get(masaNo);
+        if (kullaniciAdi == null) {
+            throw new IllegalStateException("Masa #" + masaNo + " su an acik degil.");
+        }
+
         double hamTutar = masa.ucretHesapla(dakika);
         double odenecekTutar = hamTutar;
 
-        if (aktifKullanici != null) {
-            Optional<Kullanici> kulOpt = kullaniciDepo.kullaniciAdinaGoreBul(aktifKullanici);
-            if (kulOpt.isPresent() && kulOpt.get() instanceof Uye uye) {
-                odenecekTutar = uye.indirimliTutarHesapla(hamTutar);
-                uye.bakiyeDus(odenecekTutar);
-            }
+        Kullanici kullanici = kullaniciDepo.kullaniciAdinaGoreBul(kullaniciAdi)
+                .orElseThrow(() -> new IllegalArgumentException("Kullanici bulunamadi: " + kullaniciAdi));
+
+        if (kullanici instanceof Uye uye) {
+            odenecekTutar = uye.indirimliTutarHesapla(hamTutar);
+            uye.bakiyeDus(odenecekTutar);
         }
 
         if (!masa.odemeAl(odenecekTutar)) {
-            throw new IllegalStateException("Masa odemesi onaylanamadi.");
+            if (kullanici instanceof Uye uye) {
+                uye.bakiyeYukle(odenecekTutar);
+            }
+            throw new IllegalStateException("Masa #" + masaNo + " icin odeme onaylanamadi.");
         }
 
-        masa.setDurum(MasaDurumu.BOS);
+        aktifMasaKullanicilari.remove(masaNo);
+        masa.setDurum(com.erdekgc.model.enums.MasaDurumu.BOS);
         return String.format("Masa #%d kapatildi (%d dk) | Tahsilat: %.2f TL", masaNo, dakika, odenecekTutar);
     }
 }

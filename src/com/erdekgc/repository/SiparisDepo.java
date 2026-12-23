@@ -2,30 +2,16 @@ package com.erdekgc.repository;
 
 import com.erdekgc.model.Siparis;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
-public class SiparisDepo {
-    private final Map<String, Siparis> kayitlar = new ConcurrentHashMap<>();
-
-    public void kaydet(Siparis siparis) {
-        kayitlar.put(siparis.getId(), siparis);
-    }
-
-    public Optional<Siparis> idIleBul(String id) {
-        return Optional.ofNullable(kayitlar.get(id));
-    }
-
-    public List<Siparis> tumunuGetir() {
-        return new ArrayList<>(kayitlar.values());
-    }
+public class SiparisDepo extends BellekteDepo<Siparis, String> {
 
     public List<Siparis> kullaniciyaGoreGetir(String kullaniciAdi) {
-        return kayitlar.values().stream()
-                .filter(s -> s.getKullaniciAdi().equalsIgnoreCase(kullaniciAdi))
+        if (kullaniciAdi == null || kullaniciAdi.isBlank()) {
+            return List.of();
+        }
+        return tumunuGetir().stream()
+                .filter(s -> s.getKullaniciAdi().equalsIgnoreCase(kullaniciAdi.trim()))
                 .toList();
     }
 }

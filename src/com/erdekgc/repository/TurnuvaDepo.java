@@ -2,24 +2,16 @@ package com.erdekgc.repository;
 
 import com.erdekgc.model.Turnuva;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
-public class TurnuvaDepo {
-    private final Map<String, Turnuva> kayitlar = new ConcurrentHashMap<>();
+public class TurnuvaDepo extends BellekteDepo<Turnuva, String> {
 
-    public void kaydet(Turnuva turnuva) {
-        kayitlar.put(turnuva.getId(), turnuva);
-    }
-
-    public Optional<Turnuva> idIleBul(String id) {
-        return Optional.ofNullable(kayitlar.get(id));
-    }
-
-    public List<Turnuva> tumunuGetir() {
-        return new ArrayList<>(kayitlar.values());
+    public List<Turnuva> oyunaGoreGetir(String oyunAdi) {
+        if (oyunAdi == null || oyunAdi.isBlank()) {
+            return List.of();
+        }
+        return tumunuGetir().stream()
+                .filter(t -> t.getOyunAdi().equalsIgnoreCase(oyunAdi.trim()))
+                .toList();
     }
 }
