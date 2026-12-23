@@ -32,7 +32,9 @@ public class KonsolMenu {
         if (kullaniciAdi.isEmpty()) {
             kullaniciAdi = "misafir";
         }
-        istemci.girisYap(kullaniciAdi);
+        System.out.print("Sifreniz: ");
+        String sifre = scanner.nextLine().trim();
+        istemci.girisYap(kullaniciAdi, sifre);
 
         boolean calisiyor = true;
         while (calisiyor) {
@@ -52,6 +54,12 @@ public class KonsolMenu {
                 case "10" -> istemci.urunleriListele();
                 case "11" -> siparisVerEkrani(scanner);
                 case "12" -> bakiyeYukleEkrani(scanner);
+                case "13" -> istemci.bakiyeGor();
+                case "14" -> istemci.siparislerim();
+                case "15" -> istemci.turnuvalariListele();
+                case "16" -> turnuvaOlusturEkrani(scanner);
+                case "17" -> turnuvayaKatilEkrani(scanner);
+                case "18" -> kayitOlEkrani(scanner);
                 case "0" -> {
                     calisiyor = false;
                     istemci.kapat();
@@ -65,12 +73,12 @@ public class KonsolMenu {
     private void menuyuYazdir(String kullaniciAdi) {
         String lobiDurumu = (aktifLobiId == null) ? "Yok" : aktifLobiId;
         System.out.println("\n--- ERDEK GAME CENTER | Kullanici: " + kullaniciAdi + " | Aktif Lobi: " + lobiDurumu + " ---");
-        System.out.println("1) Acik Lobileri Listele   7) Masalari Listele");
-        System.out.println("2) Yeni Lobi Olustur       8) Masa Ac");
-        System.out.println("3) Lobiye Katil            9) Masa Kapat & Tahsil Et");
-        System.out.println("4) Lobi Sohbeti           10) Kafe Urunlerini Listele");
-        System.out.println("5) Genel Sohbet           11) Kafe Siparisi Ver");
-        System.out.println("6) Lobiden Ayril          12) Bakiye Yukle");
+        System.out.println("1) Acik Lobileri Listele   7) Masalari Listele         13) Bakiye Gor");
+        System.out.println("2) Yeni Lobi Olustur       8) Masa Ac                   14) Siparislerim");
+        System.out.println("3) Lobiye Katil            9) Masa Kapat & Tahsil Et    15) Turnuvalari Listele");
+        System.out.println("4) Lobi Sohbeti           10) Kafe Urunlerini Listele  16) Turnuva Olustur (Admin)");
+        System.out.println("5) Genel Sohbet           11) Kafe Siparisi Ver        17) Turnuvaya Katil");
+        System.out.println("6) Lobiden Ayril          12) Bakiye Yukle             18) Kayit Ol");
         System.out.println("0) Cikis");
         System.out.print("Seciminiz: ");
     }
@@ -104,18 +112,18 @@ public class KonsolMenu {
     }
 
     private void lobiSohbetEkrani(Scanner scanner) {
-        if (aktifLobiId == null || aktifLobiId.isBlank()) {
+        String hedefLobiId = aktifLobiId;
+        if (hedefLobiId == null || hedefLobiId.isBlank()) {
             System.out.print("Su an aktif lobin yok. Mesaj atilacak Lobi ID gir: ");
-            String hedefId = scanner.nextLine().trim();
-            if (hedefId.isEmpty()) {
+            hedefLobiId = scanner.nextLine().trim();
+            if (hedefLobiId.isEmpty()) {
                 return;
             }
-            aktifLobiId = hedefId;
         }
-        System.out.print("[" + aktifLobiId + "] Mesajiniz: ");
+        System.out.print("[" + hedefLobiId + "] Mesajiniz: ");
         String mesaj = scanner.nextLine();
         if (!mesaj.isBlank()) {
-            istemci.sohbetGonder(aktifLobiId, mesaj);
+            istemci.sohbetGonder(hedefLobiId, mesaj);
         }
     }
 
@@ -172,11 +180,62 @@ public class KonsolMenu {
         }
     }
 
+    private void turnuvaOlusturEkrani(Scanner scanner) {
+        System.out.print("Turnuva ID (orn. T-1): ");
+        String id = scanner.nextLine().trim();
+        System.out.print("Turnuva Adi: ");
+        String ad = scanner.nextLine().trim();
+        System.out.print("Oyun Adi: ");
+        String oyunAdi = scanner.nextLine().trim();
+        System.out.print("Maksimum Katilimci: ");
+        String maxStr = scanner.nextLine().trim();
+        System.out.print("Odul Havuzu (TL): ");
+        String odulStr = scanner.nextLine().trim();
+
+        try {
+            int maxKatilimci = Integer.parseInt(maxStr);
+            double odulHavuzu = Double.parseDouble(odulStr);
+            if (!id.isEmpty() && !ad.isEmpty() && !oyunAdi.isEmpty()) {
+                istemci.turnuvaOlustur(id, ad, oyunAdi, maxKatilimci, odulHavuzu);
+            }
+        } catch (NumberFormatException e) {
+            System.out.println("Kapasite ve odul havuzu sayisal olmalidir.");
+        }
+    }
+
+    private void turnuvayaKatilEkrani(Scanner scanner) {
+        System.out.print("Katilmak istediginiz Turnuva ID: ");
+        String turnuvaId = scanner.nextLine().trim();
+        if (!turnuvaId.isEmpty()) {
+            istemci.turnuvayaKatil(turnuvaId);
+        }
+    }
+
+    private void kayitOlEkrani(Scanner scanner) {
+        System.out.print("Yeni Kullanici Adi: ");
+        String kullaniciAdi = scanner.nextLine().trim();
+        System.out.print("Sifre: ");
+        String sifre = scanner.nextLine().trim();
+        System.out.print("Baslangic Bakiyesi (TL): ");
+        String bakiyeStr = scanner.nextLine().trim();
+
+        try {
+            double bakiye = bakiyeStr.isEmpty() ? 0.0 : Double.parseDouble(bakiyeStr);
+            if (!kullaniciAdi.isEmpty() && !sifre.isEmpty()) {
+                istemci.kayitOl(kullaniciAdi, sifre, bakiye);
+            }
+        } catch (NumberFormatException e) {
+            System.out.println("Bakiye sayisal bir deger olmalidir.");
+        }
+    }
+
     private synchronized void gelenPaketiYazdir(MesajPaketi paket) {
         System.out.println();
         if (paket.getKomut() == KomutTipi.LOBI_LISTELE
                 || paket.getKomut() == KomutTipi.MASA_LISTELE
-                || paket.getKomut() == KomutTipi.URUN_LISTELE) {
+                || paket.getKomut() == KomutTipi.URUN_LISTELE
+                || paket.getKomut() == KomutTipi.SIPARISLERIM
+                || paket.getKomut() == KomutTipi.TURNUVA_LISTELE) {
             System.out.println("[" + paket.getKomut().name() + "]");
             for (String satir : paket.getIcerik().split(" ; ")) {
                 System.out.println("  * " + satir);

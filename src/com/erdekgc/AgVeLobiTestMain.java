@@ -5,36 +5,43 @@ import com.erdekgc.network.OyunSunucusu;
 import com.erdekgc.repository.BilgisayarDepo;
 import com.erdekgc.repository.KullaniciDepo;
 import com.erdekgc.repository.LobiDepo;
+import com.erdekgc.repository.SiparisDepo;
 import com.erdekgc.repository.SohbetOdasiDepo;
+import com.erdekgc.repository.TurnuvaDepo;
 import com.erdekgc.repository.UrunDepo;
 import com.erdekgc.service.KullaniciServisi;
 import com.erdekgc.service.LobiServisi;
 import com.erdekgc.service.MasaServisi;
 import com.erdekgc.service.SiparisServisi;
 import com.erdekgc.service.SohbetServisi;
+import com.erdekgc.service.TurnuvaServisi;
 
 import java.io.IOException;
 
 public class AgVeLobiTestMain {
     public static void main(String[] args) throws Exception {
-        int port = 5555;
+        int port = 5556; // Acik kalan 5555 portuyla cakismasin
 
         KullaniciDepo kullaniciDepo = new KullaniciDepo();
         BilgisayarDepo bilgisayarDepo = new BilgisayarDepo();
         UrunDepo urunDepo = new UrunDepo();
         LobiDepo lobiDepo = new LobiDepo();
         SohbetOdasiDepo sohbetOdasiDepo = new SohbetOdasiDepo();
+        SiparisDepo siparisDepo = new SiparisDepo();
+        TurnuvaDepo turnuvaDepo = new TurnuvaDepo();
 
         KullaniciServisi kullaniciServisi = new KullaniciServisi(kullaniciDepo);
         MasaServisi masaServisi = new MasaServisi(bilgisayarDepo, kullaniciDepo);
-        SiparisServisi siparisServisi = new SiparisServisi(urunDepo, kullaniciDepo);
+        SiparisServisi siparisServisi = new SiparisServisi(urunDepo, kullaniciDepo, siparisDepo);
         LobiServisi lobiServisi = new LobiServisi(lobiDepo);
         SohbetServisi sohbetServisi = new SohbetServisi(sohbetOdasiDepo, lobiDepo);
+        TurnuvaServisi turnuvaServisi = new TurnuvaServisi(turnuvaDepo);
 
         DemoVeriYukleyici.yukle(kullaniciServisi, masaServisi, siparisServisi);
 
         OyunSunucusu sunucu = new OyunSunucusu(
                 port, sohbetServisi, lobiServisi, kullaniciServisi, masaServisi, siparisServisi);
+        sunucu.setTurnuvaServisi(turnuvaServisi);
 
         Thread sunucuThread = new Thread(() -> {
             try {
@@ -45,47 +52,67 @@ public class AgVeLobiTestMain {
         });
         sunucuThread.setDaemon(true);
         sunucuThread.start();
-
         Thread.sleep(400);
+
+        OyunIstemcisi admin = new OyunIstemcisi("localhost", port);
+        admin.setPaketDinleyici(p -> System.out.println("[ADMIN]  " + p.getKomut() + " -> " + p.getIcerik()));
 
         OyunIstemcisi furkan = new OyunIstemcisi("localhost", port);
         furkan.setPaketDinleyici(p -> System.out.println("[FURKAN] " + p.getKomut() + " -> " + p.getIcerik()));
 
         OyunIstemcisi ahmet = new OyunIstemcisi("localhost", port);
-        ahmet.setPaketDinleyici(p -> System.out.println("[AHMET] " + p.getKomut() + " -> " + p.getIcerik()));
+        ahmet.setPaketDinleyici(p -> System.out.println("[AHMET]  " + p.getKomut() + " -> " + p.getIcerik()));
 
+        admin.baglan();
         furkan.baglan();
         ahmet.baglan();
 
+        System.out.println("\n--- 1) NEGATIF AUTH TESTI ---");
+        furkan.girisYap("furkan", "yanlis");
+        Thread.sleep(150);
+        furkan.masalariListele(); // HATA: Once giris yapmalisiniz
+        Thread.sleep(150);
+
+        System.out.println("\n--- 2) GECERLI GIRIS & BAKIYE ---");
+        admin.girisYap("admin", "1234");
         furkan.girisYap("furkan", "1234");
-        ahmet.girisYap("ahmet");
+        ahmet.girisYap("ahmet", "1234");
         Thread.sleep(200);
+        furkan.bakiyeGor();
+        Thread.sleep(150);
 
-        // Lobi & Sohbet
-        furkan.lobiOlustur("lobi-1", "Valorant Kadro", "Valorant", 5);
+        System.out.println("\n--- 3) TURNUVA (YETKI + SIRALAMA + KATILIM) ---");
+        furkan.turnuvaOlustur("T-0", "Yetkisiz", "CS2", 8, 500); // HATA: yetki yok
+        Thread.sleep(150);
+        admin.turnuvaOlustur("T-1", "Erdek CS2 Cup", "CS2", 8, 1500);
+        admin.turnuvaOlustur("T-2", "Valorant Gece", "Valorant", 4, 3000);
         Thread.sleep(200);
-        ahmet.lobiyeKatil("lobi-1");
-        Thread.sleep(200);
-        furkan.sohbetGonder("lobi-1", "Hazir misiniz?");
-        Thread.sleep(200);
+        furkan.turnuvalariListele(); // T-2 (3000 TL) ustte gelmeli
+        Thread.sleep(150);
+        furkan.turnuvayaKatil("T-2");
+        ahmet.turnuvayaKatil("T-2");
+        Thread.sleep(150);
 
-        // Masa & Kafe & Bakiye
-        furkan.masalariListele();
-        Thread.sleep(200);
-        furkan.masaAc("1");
-        Thread.sleep(200);
-        furkan.urunleriListele();
-        Thread.sleep(200);
+        System.out.println("\n--- 4) SIPARIS + SIPARISLERIM + NEGATIF STOK ---");
         furkan.siparisVer("U-1", "2");
-        Thread.sleep(200);
-        furkan.bakiyeYukle("150");
-        Thread.sleep(200);
-        furkan.masaKapat("1", "60");
-        Thread.sleep(300);
+        Thread.sleep(150);
+        furkan.siparislerim(); // S-... kaydi gorunmeli
+        Thread.sleep(150);
+        furkan.siparisVer("U-1", "99"); // HATA: Yetersiz stok
+        Thread.sleep(150);
 
+        System.out.println("\n--- 5) MASA + DOLU MASA NEGATIF TESTI ---");
+        furkan.masaAc("1");
+        Thread.sleep(150);
+        ahmet.masaAc("1"); // HATA: Masa #1 bos degil
+        Thread.sleep(150);
+        furkan.masaKapat("1", "60");
+        Thread.sleep(200);
+
+        admin.kapat();
         furkan.kapat();
         ahmet.kapat();
         sunucu.durdur();
-        System.out.println("Test tamamlandi.");
+        System.out.println("\nTum testler tamamlandi.");
     }
 }

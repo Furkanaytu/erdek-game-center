@@ -145,6 +145,23 @@ public class OyunIstemcisi {
         gonder(new MesajPaketi(KomutTipi.SOHBET_GONDER, gonderen, hedefOda, mesaj));
     }
 
+    public void siparislerim() {
+        gonder(new MesajPaketi(KomutTipi.SIPARISLERIM, kullaniciAdi, "SUNUCU", "listele"));
+    }
+
+    public void turnuvalariListele() {
+        gonder(new MesajPaketi(KomutTipi.TURNUVA_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
+    }
+
+    public void turnuvaOlustur(String id, String ad, String oyunAdi, int maxKatilimci, double odulHavuzu) {
+        String icerik = id + ";" + ad + ";" + oyunAdi + ";" + maxKatilimci + ";" + odulHavuzu;
+        gonder(new MesajPaketi(KomutTipi.TURNUVA_OLUSTUR, kullaniciAdi, id, icerik));
+    }
+
+    public void turnuvayaKatil(String turnuvaId) {
+        gonder(new MesajPaketi(KomutTipi.TURNUVA_KATIL, kullaniciAdi, turnuvaId, "katil"));
+    }
+
     public void kapat() {
         bagli = false;
         try {

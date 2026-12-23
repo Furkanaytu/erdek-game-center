@@ -1,6 +1,9 @@
 package com.erdekgc.network;
 
 import com.erdekgc.model.Lobi;
+import com.erdekgc.model.Uye;
+import com.erdekgc.model.enums.Rol;
+import com.erdekgc.model.enums.UyelikTipi;
 import com.erdekgc.repository.LobiDepo;
 import com.erdekgc.repository.SohbetOdasiDepo;
 import com.erdekgc.service.KullaniciServisi;
@@ -8,6 +11,7 @@ import com.erdekgc.service.LobiServisi;
 import com.erdekgc.service.MasaServisi;
 import com.erdekgc.service.SiparisServisi;
 import com.erdekgc.service.SohbetServisi;
+import com.erdekgc.service.TurnuvaServisi;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -27,6 +31,7 @@ public class OyunSunucusu {
     private final KullaniciServisi kullaniciServisi;
     private final MasaServisi masaServisi;
     private final SiparisServisi siparisServisi;
+    private TurnuvaServisi turnuvaServisi;
     private volatile boolean calisiyor;
     private ServerSocket serverSocket;
 
@@ -74,6 +79,14 @@ public class OyunSunucusu {
 
     public SiparisServisi getSiparisServisi() {
         return siparisServisi;
+    }
+
+    public TurnuvaServisi getTurnuvaServisi() {
+        return turnuvaServisi;
+    }
+
+    public void setTurnuvaServisi(TurnuvaServisi turnuvaServisi) {
+        this.turnuvaServisi = turnuvaServisi;
     }
 
     public void baslat() throws IOException {
@@ -166,13 +179,20 @@ public class OyunSunucusu {
             case URUN_LISTELE -> urunListeleIsle(kaynak);
             case SIPARIS_VER -> siparisVerIsle(kaynak, paket);
             case BAKIYE_YUKLE -> bakiyeYukleIsle(kaynak, paket);
+            case SIPARISLERIM -> siparislerimIsle(kaynak);
+            case TURNUVA_LISTELE -> turnuvaListeleIsle(kaynak);
+            case TURNUVA_OLUSTUR -> turnuvaOlusturIsle(kaynak, paket);
+            case TURNUVA_KATIL -> turnuvaKatilIsle(kaynak, paket);
             default -> kaynak.mesajGonder(new MesajPaketi(
                     KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Desteklenmeyen komut: " + paket.getKomut()));
         }
     }
 
     private void lobiKatilIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
-        String lobiId = paket.getHedef();
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
+        String lobiId = paket.getHedef() == null ? "" : paket.getHedef().trim();
         MesajPaketi yanit = lobiServisi.lobiyeKatil(kaynak.getKullaniciAdi(), lobiId);
         if (yanit.getKomut() == KomutTipi.BASARILI) {
             lobiyeYayinla(lobiId, yanit);
@@ -182,7 +202,10 @@ public class OyunSunucusu {
     }
 
     private void lobiAyrilIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
-        String lobiId = paket.getHedef();
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
+        String lobiId = paket.getHedef() == null ? "" : paket.getHedef().trim();
         MesajPaketi yanit = lobiServisi.lobidenAyril(kaynak.getKullaniciAdi(), lobiId);
         kaynak.mesajGonder(yanit);
         if (yanit.getKomut() == KomutTipi.BASARILI) {
@@ -191,6 +214,9 @@ public class OyunSunucusu {
     }
 
     private void sohbetIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
         String gonderen = kaynak.getKullaniciAdi();
         String hedefOda = (paket.getHedef() == null || paket.getHedef().isBlank())
                 ? SohbetServisi.VARSAYILAN_GENEL_ODA_ID
@@ -225,6 +251,9 @@ public class OyunSunucusu {
     }
 
     private void lobiOlusturIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
         String kurucu = kaynak.getKullaniciAdi();
         String lobiId = paket.getHedef() == null ? "" : paket.getHedef().trim();
         String icerik = paket.getIcerik() == null ? "" : paket.getIcerik().trim();
@@ -271,6 +300,9 @@ public class OyunSunucusu {
     }
 
     private void lobiListeleIsle(IstemciBaglantisi kaynak) {
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
         String alici = kaynak.getKullaniciAdi();
         List<Lobi> acikLobiler = lobiServisi.acikLobileriListele();
 
@@ -287,7 +319,11 @@ public class OyunSunucusu {
         kaynak.mesajGonder(new MesajPaketi(
                 KomutTipi.LOBI_LISTELE, "SUNUCU", alici, ozet));
     }
+
     private void masaListeleIsle(IstemciBaglantisi kaynak) {
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
         if (masaServisi == null) {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Masa servisi aktif degil."));
             return;
@@ -300,8 +336,15 @@ public class OyunSunucusu {
     }
 
     private void masaAcIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
         if (masaServisi == null) {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Masa servisi aktif degil."));
+            return;
+        }
+        if (paket.getHedef() == null || paket.getHedef().isBlank()) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Masa numarasi bos olamaz."));
             return;
         }
         try {
@@ -314,8 +357,15 @@ public class OyunSunucusu {
     }
 
     private void masaKapatIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
         if (masaServisi == null) {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Masa servisi aktif degil."));
+            return;
+        }
+        if (paket.getHedef() == null || !paket.getHedef().contains(":")) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Format: masaNo:dakika"));
             return;
         }
         try {
@@ -330,6 +380,9 @@ public class OyunSunucusu {
     }
 
     private void urunListeleIsle(IstemciBaglantisi kaynak) {
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
         if (siparisServisi == null) {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Siparis servisi aktif degil."));
             return;
@@ -342,8 +395,15 @@ public class OyunSunucusu {
     }
 
     private void siparisVerIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
         if (siparisServisi == null) {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Siparis servisi aktif degil."));
+            return;
+        }
+        if (paket.getHedef() == null || !paket.getHedef().contains(":")) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Format: urunId:adet"));
             return;
         }
         try {
@@ -358,8 +418,15 @@ public class OyunSunucusu {
     }
 
     private void bakiyeYukleIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
         if (kullaniciServisi == null) {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Kullanici servisi aktif degil."));
+            return;
+        }
+        if (paket.getHedef() == null || paket.getHedef().isBlank()) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Tutar bos olamaz."));
             return;
         }
         try {
@@ -371,6 +438,7 @@ public class OyunSunucusu {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), e.getMessage()));
         }
     }
+
     private void girisIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
         String kullaniciAdi = paket.getGonderen() == null ? "" : paket.getGonderen().trim();
         String sifre = paket.getIcerik() == null ? "" : paket.getIcerik().trim();
@@ -416,7 +484,7 @@ public class OyunSunucusu {
             String sifre = parcalar[1].trim();
             double bakiye = parcalar.length >= 3 ? Double.parseDouble(parcalar[2].trim()) : 0.0;
             String id = "U-" + System.currentTimeMillis();
-            kullaniciServisi.uyeKaydet(id, yeniAd, sifre, com.erdekgc.model.enums.UyelikTipi.ECO, bakiye);
+            kullaniciServisi.uyeKaydet(id, yeniAd, sifre, UyelikTipi.ECO, bakiye);
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", yeniAd, "Uyelik olusturuldu."));
         } catch (Exception e) {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), e.getMessage()));
@@ -428,7 +496,7 @@ public class OyunSunucusu {
             return;
         }
         kullaniciServisi.adaGoreBul(kaynak.getKullaniciAdi()).ifPresentOrElse(k -> {
-            if (k instanceof com.erdekgc.model.Uye uye) {
+            if (k instanceof Uye uye) {
                 kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(),
                         String.format("Mevcut bakiye (%s): %.2f TL", uye.getUyelikTipi(), uye.getBakiye())));
             } else {
@@ -436,6 +504,74 @@ public class OyunSunucusu {
                         "Yonetici hesabi (" + k.getRol() + ")"));
             }
         }, () -> kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Kullanici bulunamadi.")));
+    }
+
+    private void siparislerimIsle(IstemciBaglantisi kaynak) {
+        if (!girisKontrol(kaynak) || siparisServisi == null) {
+            return;
+        }
+        String ozet = siparisServisi.kullaniciSiparisleri(kaynak.getKullaniciAdi()).stream()
+                .map(Object::toString)
+                .collect(Collectors.joining(" ; "));
+        kaynak.mesajGonder(new MesajPaketi(
+                KomutTipi.SIPARISLERIM, "SUNUCU", kaynak.getKullaniciAdi(),
+                ozet.isEmpty() ? "Henuz siparisiniz yok." : ozet));
+    }
+
+    private void turnuvaListeleIsle(IstemciBaglantisi kaynak) {
+        if (!girisKontrol(kaynak)) {
+            return;
+        }
+        if (turnuvaServisi == null) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Turnuva servisi aktif degil."));
+            return;
+        }
+        String ozet = turnuvaServisi.siraliListele().stream()
+                .map(Object::toString)
+                .collect(Collectors.joining(" ; "));
+        kaynak.mesajGonder(new MesajPaketi(
+                KomutTipi.TURNUVA_LISTELE, "SUNUCU", kaynak.getKullaniciAdi(),
+                ozet.isEmpty() ? "Aktif turnuva bulunmuyor." : ozet));
+    }
+
+    private void turnuvaOlusturIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (!girisKontrol(kaynak) || turnuvaServisi == null) {
+            return;
+        }
+        if (kaynak.getRol() != Rol.ADMIN) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Turnuva olusturma yetkiniz yok."));
+            return;
+        }
+        try {
+            // Format: id;ad;oyunAdi;maxKatilimci;odulHavuzu
+            String[] p = (paket.getIcerik() == null ? "" : paket.getIcerik()).split(";", 5);
+            if (p.length < 5) {
+                kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(),
+                        "Format: id;ad;oyunAdi;maxKatilimci;odulHavuzu"));
+                return;
+            }
+            var t = turnuvaServisi.olustur(p[0].trim(), p[1].trim(), p[2].trim(),
+                    Integer.parseInt(p[3].trim()), Double.parseDouble(p[4].trim()));
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(), "Turnuva olusturuldu: " + t));
+        } catch (Exception e) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), e.getMessage()));
+        }
+    }
+
+    private void turnuvaKatilIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (!girisKontrol(kaynak) || turnuvaServisi == null) {
+            return;
+        }
+        if (paket.getHedef() == null || paket.getHedef().isBlank()) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Turnuva ID bos olamaz."));
+            return;
+        }
+        try {
+            String sonuc = turnuvaServisi.katil(paket.getHedef().trim(), kaynak.getKullaniciAdi());
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(), sonuc));
+        } catch (Exception e) {
+            kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), e.getMessage()));
+        }
     }
 
     private boolean girisKontrol(IstemciBaglantisi kaynak) {
