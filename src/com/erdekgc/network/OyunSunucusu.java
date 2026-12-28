@@ -678,10 +678,19 @@ public class OyunSunucusu {
                     .sum();
         }
 
-        String rapor = String.format(
-                "Siparis: %d (Iptal: %d) | Ciro: %.2f TL | En Cok Satan: %s | Turnuva: %d (Katilimci: %d)",
-                toplamSiparis, iptalSiparis, toplamSiparisCiro, enCokSatanUrun, turnuvaSayisi, toplamKatilimci);
+        double toplamMasaCiro = 0.0;
+        int kapananMasa = 0;
+        if (masaServisi != null) {
+            toplamMasaCiro = masaServisi.getToplamMasaGeliri();
+            kapananMasa = masaServisi.getKapananMasaSayisi();
+        }
+        double genelToplamCiro = toplamSiparisCiro + toplamMasaCiro;
 
+        String rapor = String.format(
+                "Siparis: %d (Iptal: %d) | Siparis Ciro: %.2f TL | Masa: %d (Gelir: %.2f TL) | Genel Toplam: %.2f TL | En Cok Satan: %s | Turnuva: %d (Katilimci: %d)",
+                toplamSiparis, iptalSiparis, toplamSiparisCiro,
+                kapananMasa, toplamMasaCiro, genelToplamCiro,
+                enCokSatanUrun, turnuvaSayisi, toplamKatilimci);
         kaynak.mesajGonder(new MesajPaketi(
                 KomutTipi.RAPOR_GOR, "SUNUCU", kaynak.getKullaniciAdi(), rapor));
     }

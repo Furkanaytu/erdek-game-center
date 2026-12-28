@@ -17,6 +17,8 @@ public class MasaServisi {
     private final BilgisayarDepo bilgisayarDepo;
     private final KullaniciDepo kullaniciDepo;
     private final Map<Integer, String> aktifMasaKullanicilari = new ConcurrentHashMap<>();
+    private double toplamMasaGeliri = 0.0;
+    private int kapananMasaSayisi = 0;
 
     public MasaServisi(BilgisayarDepo bilgisayarDepo, KullaniciDepo kullaniciDepo) {
         this.bilgisayarDepo = Objects.requireNonNull(bilgisayarDepo, "BilgisayarDepo null olamaz.");
@@ -37,6 +39,14 @@ public class MasaServisi {
 
     public Optional<Bilgisayar> masaNoIleBul(int masaNo) {
         return bilgisayarDepo.masaNoIleBul(masaNo);
+    }
+
+    public double getToplamMasaGeliri() {
+        return toplamMasaGeliri;
+    }
+
+    public int getKapananMasaSayisi() {
+        return kapananMasaSayisi;
     }
 
     public String masaAc(int masaNo, String kullaniciAdi) {
@@ -83,6 +93,8 @@ public class MasaServisi {
 
         aktifMasaKullanicilari.remove(masaNo);
         masa.setDurum(com.erdekgc.model.enums.MasaDurumu.BOS);
+        toplamMasaGeliri += odenecekTutar;
+        kapananMasaSayisi++;
         return String.format("Masa #%d kapatildi (%d dk) | Tahsilat: %.2f TL", masaNo, dakika, odenecekTutar);
     }
 }
