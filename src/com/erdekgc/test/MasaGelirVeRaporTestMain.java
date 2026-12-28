@@ -3,13 +3,7 @@ package com.erdekgc.test;
 import com.erdekgc.DemoVeriYukleyici;
 import com.erdekgc.network.OyunIstemcisi;
 import com.erdekgc.network.OyunSunucusu;
-import com.erdekgc.repository.BilgisayarDepo;
-import com.erdekgc.repository.KullaniciDepo;
-import com.erdekgc.repository.LobiDepo;
-import com.erdekgc.repository.SiparisDepo;
-import com.erdekgc.repository.SohbetOdasiDepo;
-import com.erdekgc.repository.TurnuvaDepo;
-import com.erdekgc.repository.UrunDepo;
+import com.erdekgc.repository.*;
 import com.erdekgc.service.KullaniciServisi;
 import com.erdekgc.service.LobiServisi;
 import com.erdekgc.service.MasaServisi;
@@ -37,8 +31,9 @@ public class MasaGelirVeRaporTestMain {
         LobiServisi lobiServisi = new LobiServisi(lobiDepo);
         SohbetServisi sohbetServisi = new SohbetServisi(sohbetOdasiDepo, lobiDepo);
         TurnuvaServisi turnuvaServisi = new TurnuvaServisi(turnuvaDepo);
+        DuyuruDepo duyuruDepo = new DuyuruDepo();
 
-        DemoVeriYukleyici.yukle(kullaniciServisi, masaServisi, siparisServisi);
+        DemoVeriYukleyici.yukle(kullaniciServisi, masaServisi, siparisServisi, duyuruDepo);
 
         OyunSunucusu sunucu = new OyunSunucusu(
                 port, sohbetServisi, lobiServisi, kullaniciServisi, masaServisi, siparisServisi);

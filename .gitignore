@@ -1,13 +1,16 @@
 ### IntelliJ IDEA ###
 .idea/
+*.iml
 target/
 *.class
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
 .kotlin
+
+### Proje Verileri (Calisma Zamani JSON) ###
+data/
 data-test/
-.idea/workspace.xml
 
 ### Eclipse ###
 .apt_generated
@@ -31,7 +34,6 @@ bin/
 ### VS Code ###
 .vscode/
 
-### Mac OS ###
+### OS ###
 .DS_Store
-/data-test/siparisler.json
-/data-test/turnuvalar.json
+Thumbs.db

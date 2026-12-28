@@ -22,6 +22,8 @@ public class OyunIstemcisi {
         this.port = port;
     }
 
+    // --- BAGLANTI & TEMEL METOTLAR ---
+
     public String getKullaniciAdi() {
         return kullaniciAdi;
     }
@@ -73,20 +75,13 @@ public class OyunIstemcisi {
         gonder(paket);
     }
 
-    public void masalariListele() {
-        gonder(new MesajPaketi(KomutTipi.MASA_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
-    }
+    // --- GIRIS & KAYIT ---
 
-    public void masaAc(String masaNo) {
-        gonder(new MesajPaketi(KomutTipi.MASA_AC, kullaniciAdi, masaNo, "ac"));
-    }
-
-    public void masaKapat(String masaNo, String dakika) {
-        gonder(new MesajPaketi(KomutTipi.MASA_KAPAT, kullaniciAdi, masaNo + ":" + dakika, "kapat"));
-    }
-
-    public void urunleriListele() {
-        gonder(new MesajPaketi(KomutTipi.URUN_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
+    public void girisYap(String kullaniciAdi) {
+        if (kullaniciAdi != null && !kullaniciAdi.isBlank()) {
+            this.kullaniciAdi = kullaniciAdi.trim();
+        }
+        gonder(new MesajPaketi(KomutTipi.GIRIS, this.kullaniciAdi, "SUNUCU", "giris"));
     }
 
     public void girisYap(String kullaniciAdi, String sifre) {
@@ -101,23 +96,23 @@ public class OyunIstemcisi {
         gonder(new MesajPaketi(KomutTipi.KAYIT_OL, this.kullaniciAdi, "SUNUCU", icerik));
     }
 
-    public void bakiyeGor() {
-        gonder(new MesajPaketi(KomutTipi.BAKIYE_GOR, this.kullaniciAdi, "SUNUCU", "bakiye"));
+    public void kayitOl(String kullaniciAdi, String sifre, double baslangicBakiye, String adSoyad, String telNo) {
+        String icerik = sifre + ";" + baslangicBakiye + ";"
+                + (adSoyad == null ? "" : adSoyad.trim()) + ";"
+                + (telNo == null ? "" : telNo.trim());
+        gonder(new MesajPaketi(
+                KomutTipi.KAYIT_OL, kullaniciAdi, kullaniciAdi.trim(), icerik));
     }
 
-    public void siparisVer(String urunId, String adet) {
-        gonder(new MesajPaketi(KomutTipi.SIPARIS_VER, kullaniciAdi, urunId + ":" + adet, "siparis"));
+    // --- LOBI & SOHBET ---
+
+    public void lobileriListele() {
+        gonder(new MesajPaketi(KomutTipi.LOBI_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
     }
 
-    public void bakiyeYukle(String tutar) {
-        gonder(new MesajPaketi(KomutTipi.BAKIYE_YUKLE, kullaniciAdi, tutar, "bakiye"));
-    }
-
-    public void girisYap(String kullaniciAdi) {
-        if (kullaniciAdi != null && !kullaniciAdi.isBlank()) {
-            this.kullaniciAdi = kullaniciAdi.trim();
-        }
-        gonder(new MesajPaketi(KomutTipi.GIRIS, this.kullaniciAdi, "SUNUCU", "giris"));
+    public void lobiOlustur(String lobiId, String lobiAdi, String oyunAdi, int maxOyuncu) {
+        String icerik = lobiAdi + ";" + oyunAdi + ";" + maxOyuncu;
+        gonder(new MesajPaketi(KomutTipi.LOBI_OLUSTUR, kullaniciAdi, lobiId, icerik));
     }
 
     public void lobiyeKatil(String lobiId) {
@@ -128,13 +123,9 @@ public class OyunIstemcisi {
         gonder(new MesajPaketi(KomutTipi.LOBI_AYRIL, kullaniciAdi, lobiId, "ayril"));
     }
 
-    public void lobiOlustur(String lobiId, String lobiAdi, String oyunAdi, int maxOyuncu) {
-        String icerik = lobiAdi + ";" + oyunAdi + ";" + maxOyuncu;
-        gonder(new MesajPaketi(KomutTipi.LOBI_OLUSTUR, kullaniciAdi, lobiId, icerik));
-    }
-
-    public void lobileriListele() {
-        gonder(new MesajPaketi(KomutTipi.LOBI_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
+    public void lobiDavetGonder(String hedefKullanici, String lobiId) {
+        gonder(new MesajPaketi(
+                KomutTipi.LOBI_DAVET_GONDER, kullaniciAdi, hedefKullanici.trim(), lobiId.trim()));
     }
 
     public void sohbetGonder(String hedefOda, String mesaj) {
@@ -145,22 +136,88 @@ public class OyunIstemcisi {
         gonder(new MesajPaketi(KomutTipi.SOHBET_GONDER, gonderen, hedefOda, mesaj));
     }
 
+    // --- MASA ISLEMLERI ---
+
+    public void masalariListele() {
+        gonder(new MesajPaketi(KomutTipi.MASA_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
+    }
+
+    public void masaAc(String masaNo) {
+        gonder(new MesajPaketi(KomutTipi.MASA_AC, kullaniciAdi, masaNo, "ac"));
+    }
+
+    public void masaKapat(String masaNo, String dakika) {
+        gonder(new MesajPaketi(KomutTipi.MASA_KAPAT, kullaniciAdi, masaNo + ":" + dakika, "kapat"));
+    }
+
+    public void masaEkle(int masaNo, String tip, double saatlikUcret,
+                         String ekranKarti, int monitorHz, boolean ozelOda) {
+        String icerik = tip.trim().toUpperCase() + ";"
+                + saatlikUcret + ";"
+                + ekranKarti.trim() + ";"
+                + monitorHz + ";"
+                + ozelOda;
+        gonder(new MesajPaketi(
+                KomutTipi.MASA_EKLE, kullaniciAdi, String.valueOf(masaNo), icerik));
+    }
+
+    // --- KAFE & SIPARIS ---
+
+    public void urunleriListele() {
+        gonder(new MesajPaketi(KomutTipi.URUN_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
+    }
+
+    public void siparisVer(String urunId, String adet) {
+        gonder(new MesajPaketi(KomutTipi.SIPARIS_VER, kullaniciAdi, urunId + ":" + adet, "siparis"));
+    }
+
     public void siparislerim() {
         gonder(new MesajPaketi(KomutTipi.SIPARISLERIM, kullaniciAdi, "SUNUCU", "listele"));
     }
+
+    // --- BAKIYE & PROFIL ---
+
+    public void bakiyeGor() {
+        gonder(new MesajPaketi(KomutTipi.BAKIYE_GOR, this.kullaniciAdi, "SUNUCU", "bakiye"));
+    }
+
+    public void bakiyeYukle(String tutar) {
+        gonder(new MesajPaketi(KomutTipi.BAKIYE_YUKLE, kullaniciAdi, tutar, "bakiye"));
+    }
+
+    public void profilGuncelle(String adSoyad, String telNo) {
+        gonder(new MesajPaketi(
+                KomutTipi.PROFIL_GUNCELLE, kullaniciAdi, "SUNUCU",
+                adSoyad.trim() + ";" + telNo.trim()));
+    }
+
+    public void uyelikGuncelle(String uyelikTipi) {
+        gonder(new MesajPaketi(
+                KomutTipi.UYELIK_GUNCELLE, kullaniciAdi, "SUNUCU",
+                uyelikTipi.trim().toUpperCase()));
+    }
+
+    // --- TURNUVA, RANK & DUYURU ---
 
     public void turnuvalariListele() {
         gonder(new MesajPaketi(KomutTipi.TURNUVA_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
     }
 
-    public void turnuvaOlustur(String id, String ad, String oyunAdi, int maxKatilimci, double odulHavuzu) {
-        String icerik = id + ";" + ad + ";" + oyunAdi + ";" + maxKatilimci + ";" + odulHavuzu;
-        gonder(new MesajPaketi(KomutTipi.TURNUVA_OLUSTUR, kullaniciAdi, id, icerik));
-    }
-
     public void turnuvayaKatil(String turnuvaId) {
         gonder(new MesajPaketi(KomutTipi.TURNUVA_KATIL, kullaniciAdi, turnuvaId, "katil"));
     }
+
+    public void rankListele() {
+        gonder(new MesajPaketi(
+                KomutTipi.RANK_LISTELE, kullaniciAdi, "SUNUCU", ""));
+    }
+
+    public void duyurulariListele() {
+        gonder(new MesajPaketi(
+                KomutTipi.DUYURU_LISTELE, kullaniciAdi, "SUNUCU", ""));
+    }
+
+    // --- ADMIN ISLEMLERI ---
 
     public void tumSiparisleriListele() {
         gonder(new MesajPaketi(KomutTipi.SIPARIS_LISTELE, kullaniciAdi, "SUNUCU", "listele"));
@@ -174,13 +231,37 @@ public class OyunIstemcisi {
         gonder(new MesajPaketi(KomutTipi.STOK_GUNCELLE, kullaniciAdi, urunId, yeniStok));
     }
 
+    public void turnuvaOlustur(String id, String ad, String oyunAdi, int maxKatilimci, double odulHavuzu) {
+        String icerik = id + ";" + ad + ";" + oyunAdi + ";" + maxKatilimci + ";" + odulHavuzu;
+        gonder(new MesajPaketi(KomutTipi.TURNUVA_OLUSTUR, kullaniciAdi, id, icerik));
+    }
+
     public void turnuvaDurumGuncelle(String turnuvaId, String yeniDurum) {
         gonder(new MesajPaketi(KomutTipi.TURNUVA_DURUM_GUNCELLE, kullaniciAdi, turnuvaId, yeniDurum));
+    }
+
+    public void rankPuanGuncelle(String hedefKullanici, int eklenecekPuan) {
+        gonder(new MesajPaketi(
+                KomutTipi.RANK_PUAN_GUNCELLE, kullaniciAdi, hedefKullanici.trim(),
+                String.valueOf(eklenecekPuan)));
+    }
+
+    public void duyuruEkle(String id, String baslik, String metin, boolean kampanyaMi) {
+        gonder(new MesajPaketi(
+                KomutTipi.DUYURU_EKLE, kullaniciAdi, id.trim(),
+                baslik.trim() + ";" + metin.trim() + ";" + kampanyaMi));
+    }
+
+    public void duyuruSil(String id) {
+        gonder(new MesajPaketi(
+                KomutTipi.DUYURU_SIL, kullaniciAdi, id.trim(), ""));
     }
 
     public void raporGor() {
         gonder(new MesajPaketi(KomutTipi.RAPOR_GOR, kullaniciAdi, "SUNUCU", "rapor"));
     }
+
+    // --- KAPATMA ---
 
     public void kapat() {
         bagli = false;
