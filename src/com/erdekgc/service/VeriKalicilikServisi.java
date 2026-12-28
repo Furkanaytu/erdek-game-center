@@ -1,11 +1,14 @@
 package com.erdekgc.service;
 
-import com.erdekgc.model.Siparis;
-import com.erdekgc.model.Turnuva;
+import com.erdekgc.model.*;
+import com.erdekgc.model.enums.Rol;
 import com.erdekgc.model.enums.SiparisDurumu;
 import com.erdekgc.model.enums.TurnuvaDurumu;
+import com.erdekgc.model.enums.UyelikTipi;
+import com.erdekgc.repository.KullaniciDepo;
 import com.erdekgc.repository.SiparisDepo;
 import com.erdekgc.repository.TurnuvaDepo;
+import com.erdekgc.repository.UrunDepo;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -25,17 +28,23 @@ public class VeriKalicilikServisi {
     private static final Pattern STRING_PATTERN = Pattern.compile("\"((?:\\\\.|[^\"\\\\])*)\"");
 
     private final Path veriKlasoru;
+    private final KullaniciDepo kullaniciDepo;
+    private final UrunDepo urunDepo;
     private final SiparisDepo siparisDepo;
     private final TurnuvaDepo turnuvaDepo;
 
-    public VeriKalicilikServisi(Path veriKlasoru, SiparisDepo siparisDepo, TurnuvaDepo turnuvaDepo) {
+    public VeriKalicilikServisi(Path veriKlasoru, KullaniciDepo kullaniciDepo, UrunDepo urunDepo, SiparisDepo siparisDepo, TurnuvaDepo turnuvaDepo) {
         this.veriKlasoru = Objects.requireNonNull(veriKlasoru, "Veri klasoru null olamaz.");
+        this.kullaniciDepo = Objects.requireNonNull(kullaniciDepo, "KullaniciDepo null olamaz");
+        this.urunDepo = Objects.requireNonNull(urunDepo, "UrunDepo null olamaz");
         this.siparisDepo = Objects.requireNonNull(siparisDepo, "SiparisDepo null olamaz.");
         this.turnuvaDepo = Objects.requireNonNull(turnuvaDepo, "TurnuvaDepo null olamaz.");
     }
 
     public synchronized void kaydetHepsi() throws IOException {
         Files.createDirectories(veriKlasoru);
+        kullanicilariKaydet();
+        urunleriKaydet();
         siparisleriKaydet();
         turnuvalariKaydet();
     }
@@ -44,8 +53,135 @@ public class VeriKalicilikServisi {
         if (!Files.exists(veriKlasoru)) {
             return;
         }
+        kullanicilariYukle();
+        urunleriYukle();
         siparisleriYukle();
         turnuvalariYukle();
+    }
+
+    private void kullanicilariKaydet() throws IOException {
+        Path dosya = veriKlasoru.resolve("kullanicilar.json");
+        List<Kullanici> liste = kullaniciDepo.tumunuGetir();
+        StringBuilder sb = new StringBuilder();
+        sb.append("[\n");
+        for (int i = 0; i < liste.size(); i++) {
+            Kullanici k = liste.get(i);
+            sb.append("  {\n")
+                    .append("    \"id\": \"").append(jsonEscape(k.getId())).append("\",\n")
+                    .append("    \"kullaniciAdi\": \"").append(jsonEscape(k.getKullaniciAdi())).append("\",\n")
+                    .append("    \"sifre\": \"").append(jsonEscape(k.getSifre())).append("\",\n")
+                    .append("    \"rol\": \"").append(k.getRol().name()).append("\"");
+
+            if (k instanceof Admin admin) {
+                sb.append(",\n    \"unvan\": \"").append(jsonEscape(admin.getUnvan())).append("\"");
+            } else if (k instanceof Uye uye) {
+                sb.append(",\n    \"uyelikTipi\": \"").append(uye.getUyelikTipi().name()).append("\",\n")
+                        .append("    \"bakiye\": ").append(uye.getBakiye());
+            }
+
+            sb.append("\n  }");
+            if (i < liste.size() - 1) {
+                sb.append(",");
+            }
+            sb.append("\n");
+        }
+        sb.append("]\n");
+        Files.writeString(dosya, sb.toString(), StandardCharsets.UTF_8);
+    }
+
+    private void kullanicilariYukle() throws IOException {
+        Path dosya = veriKlasoru.resolve("kullanicilar.json");
+        if (!Files.exists(dosya)) {
+            return;
+        }
+        String icerik = Files.readString(dosya, StandardCharsets.UTF_8);
+        for (Map<String, String> alanlar : jsonNesneleriniCoz(icerik)) {
+            String id = alanlar.get("id");
+            String kullaniciAdi = alanlar.get("kullaniciAdi");
+            String sifre = alanlar.get("sifre");
+            String rolStr = alanlar.get("rol");
+            if (id == null || kullaniciAdi == null || sifre == null || rolStr == null) {
+                continue;
+            }
+            Rol rol = Rol.valueOf(rolStr.trim());
+            Kullanici k;
+            if (rol == Rol.ADMIN) {
+                String unvan = alanlar.getOrDefault("unvan", "Yonetici");
+                k = new Admin(id, kullaniciAdi, sifre, unvan);
+            } else {
+                String uyelikTipiStr = alanlar.getOrDefault("uyelikTipi", "ECO").trim();
+                UyelikTipi uyelikTipi = UyelikTipi.valueOf(uyelikTipiStr);
+                String bakiyeStr = alanlar.get("bakiye");
+                double bakiye = (bakiyeStr != null && !bakiyeStr.isBlank())
+                        ? Double.parseDouble(bakiyeStr.trim())
+                        : 0.0;
+
+                k = new Uye(id, kullaniciAdi, sifre, uyelikTipi, bakiye);
+            }
+            kullaniciDepo.kaydet(k);
+        }
+    }
+
+    private void urunleriKaydet() throws IOException {
+        Path dosya = veriKlasoru.resolve("urunler.json");
+        List<Urun> liste = urunDepo.tumunuGetir();
+        StringBuilder sb = new StringBuilder();
+        sb.append("[\n");
+        for (int i = 0; i < liste.size(); i++) {
+            Urun u = liste.get(i);
+            sb.append("  {\n")
+                    .append("    \"id\": \"").append(jsonEscape(u.getId())).append("\",\n")
+                    .append("    \"ad\": \"").append(jsonEscape(u.getAd())).append("\",\n")
+                    .append("    \"kategori\": \"").append(jsonEscape(u.kategoriAdi())).append("\",\n")
+                    .append("    \"birimFiyat\": ").append(u.getBirimFiyat()).append(",\n")
+                    .append("    \"stokAdedi\": ").append(u.getStokAdedi());
+
+            if (u instanceof Yiyecek yiyecek) {
+                sb.append(",\n    \"sicakServis\": ").append(yiyecek.isSicakServis());
+            } else if (u instanceof Icecek icecek){
+                sb.append(",\n    \"hacimMl\": ").append(icecek.getHacimMl());
+            }
+
+            sb.append("\n  }");
+            if (i < liste.size() - 1) {
+                sb.append(",");
+            }
+            sb.append("\n");
+        }
+        sb.append("]\n");
+        Files.writeString(dosya, sb.toString(), StandardCharsets.UTF_8);
+    }
+
+    private void urunleriYukle() throws IOException {
+        Path dosya = veriKlasoru.resolve("urunler.json");
+        if (!Files.exists(dosya)) {
+            return;
+        }
+        String icerik = Files.readString(dosya, StandardCharsets.UTF_8);
+        for (Map<String, String> alanlar : jsonNesneleriniCoz(icerik)) {
+            String id = alanlar.get("id");
+            String ad = alanlar.get("ad");
+            String kategori = alanlar.get("kategori");
+            String fiyatStr = alanlar.get("birimFiyat");
+            String stokStr = alanlar.get("stokAdedi");
+            if (id == null || ad == null || kategori == null || fiyatStr == null || stokStr == null) {
+                continue;
+            }
+            double birimFiyat = Double.parseDouble(fiyatStr.trim());
+            int stokAdedi = Integer.parseInt(stokStr.trim());
+
+            Urun u;
+            String kat = kategori.toLowerCase(java.util.Locale.ROOT);
+            if (kat.contains("icecek") || kat.contains("içecek")) {
+                int hacimMl = Integer.parseInt(alanlar.getOrDefault("hacimMl", "330").trim());
+                u = new Icecek(id, ad, birimFiyat, stokAdedi, hacimMl);
+            } else {
+                boolean sicakServis = Boolean.parseBoolean(
+                        alanlar.getOrDefault("sicakServis", "false").trim());
+                u = new Yiyecek(id, ad, birimFiyat, stokAdedi, sicakServis);
+            }
+            urunDepo.kaydet(u);
+        }
     }
 
     private void siparisleriKaydet() throws IOException {

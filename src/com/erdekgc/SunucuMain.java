@@ -27,7 +27,7 @@ public class SunucuMain {
         DemoVeriYukleyici.yukle(kullaniciServisi, masaServisi, siparisServisi);
 
         VeriKalicilikServisi kalicilikServisi = new VeriKalicilikServisi(
-                java.nio.file.Path.of("data"), siparisDepo, turnuvaDepo);
+                java.nio.file.Path.of("data"), kullaniciDepo, urunDepo, siparisDepo, turnuvaDepo);
         try {
             kalicilikServisi.yukleHepsi();
             System.out.println("Kayitli siparis ve turnuva verileri yuklendi.");
