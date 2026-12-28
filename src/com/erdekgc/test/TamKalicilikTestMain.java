@@ -1,20 +1,10 @@
-package com.erdekgc;
+package com.erdekgc.test;
 
-import com.erdekgc.model.Admin;
-import com.erdekgc.model.Icecek;
-import com.erdekgc.model.Kullanici;
-import com.erdekgc.model.Siparis;
-import com.erdekgc.model.Turnuva;
-import com.erdekgc.model.Urun;
-import com.erdekgc.model.Uye;
-import com.erdekgc.model.Yiyecek;
+import com.erdekgc.model.*;
 import com.erdekgc.model.enums.SiparisDurumu;
 import com.erdekgc.model.enums.TurnuvaDurumu;
 import com.erdekgc.model.enums.UyelikTipi;
-import com.erdekgc.repository.KullaniciDepo;
-import com.erdekgc.repository.SiparisDepo;
-import com.erdekgc.repository.TurnuvaDepo;
-import com.erdekgc.repository.UrunDepo;
+import com.erdekgc.repository.*;
 import com.erdekgc.service.VeriKalicilikServisi;
 
 import java.nio.file.Files;
@@ -27,6 +17,7 @@ public class TamKalicilikTestMain {
         // 1) Dolu depolar olustur
         KullaniciDepo kDepo1 = new KullaniciDepo();
         UrunDepo uDepo1 = new UrunDepo();
+        BilgisayarDepo bDepo1 = new BilgisayarDepo();
         SiparisDepo sDepo1 = new SiparisDepo();
         TurnuvaDepo tDepo1 = new TurnuvaDepo();
 
@@ -42,6 +33,9 @@ public class TamKalicilikTestMain {
         Icecek kola = new Icecek("U-2", "Kola", 35.0, 24, 330);
         uDepo1.kaydet(kola);
 
+        Bilgisayar b1  = new StandartPC("B-1", 10, 50.0, "RTX4070", 240);
+        bDepo1.kaydet(b1);
+
         Siparis s1 = new Siparis("S-TEST1", "furkan", "U-1", "Tost", 2, 136.0);
         s1.setDurum(SiparisDurumu.HAZIRLANIYOR);
         sDepo1.kaydet(s1);
@@ -52,7 +46,7 @@ public class TamKalicilikTestMain {
         tDepo1.kaydet(t1);
 
         // 2) JSON olarak diske kaydet
-        VeriKalicilikServisi yazici = new VeriKalicilikServisi(klasor, kDepo1, uDepo1, sDepo1, tDepo1);
+        VeriKalicilikServisi yazici = new VeriKalicilikServisi(klasor, kDepo1, bDepo1, uDepo1, sDepo1, tDepo1);
         yazici.kaydetHepsi();
 
         System.out.println("=== OLUSTURULAN KULLANICILAR.JSON ===");
@@ -62,11 +56,12 @@ public class TamKalicilikTestMain {
 
         // 3) Bos depolara geri yukle
         KullaniciDepo kDepo2 = new KullaniciDepo();
+        BilgisayarDepo bDepo2 = new  BilgisayarDepo();
         UrunDepo uDepo2 = new UrunDepo();
         SiparisDepo sDepo2 = new SiparisDepo();
         TurnuvaDepo tDepo2 = new TurnuvaDepo();
 
-        VeriKalicilikServisi okuyucu = new VeriKalicilikServisi(klasor, kDepo2, uDepo2, sDepo2, tDepo2);
+        VeriKalicilikServisi okuyucu = new VeriKalicilikServisi(klasor, kDepo2, bDepo2, uDepo2, sDepo2, tDepo2);
         okuyucu.yukleHepsi();
 
         System.out.println("=== GERI YUKLENEN VERILER ===");

@@ -16,6 +16,22 @@ public class KullaniciServisi {
         this.kullaniciDepo = Objects.requireNonNull(kullaniciDepo, "KullaniciDepo null olamaz.");
     }
 
+    public synchronized Uye kayitOl(String kullaniciAdi, String sifre, UyelikTipi tip) {
+        if (kullaniciAdi == null || kullaniciAdi.isBlank() || sifre == null || sifre.isBlank()) {
+            throw new IllegalArgumentException("Kullanici adi ve sifre bos olamaz.");
+        }
+        String temizAd = kullaniciAdi.trim();
+        boolean varMi = kullaniciDepo.tumunuGetir().stream()
+                .anyMatch(k -> k.getKullaniciAdi().equalsIgnoreCase(temizAd));
+        if (varMi) {
+            throw new IllegalArgumentException("Bu kullanici adi zaten alinmis: " + temizAd);
+        }
+        String id = "K-" + (kullaniciDepo.tumunuGetir().size() + 1);
+        Uye yeni = new Uye(id, temizAd, sifre, tip != null ? tip : UyelikTipi.ECO, 0.0);
+        kullaniciDepo.kaydet(yeni);
+        return yeni;
+    }
+
     public void kaydet(Kullanici kullanici) {
         kullaniciDepo.kaydet(kullanici);
     }
@@ -43,13 +59,18 @@ public class KullaniciServisi {
         return yeniUye;
     }
 
-    public double bakiyeYukle(String kullaniciAdi, double tutar) {
-        Kullanici kullanici = kullaniciDepo.kullaniciAdinaGoreBul(kullaniciAdi)
+    public synchronized Uye bakiyeYukle(String kullaniciAdi, double tutar) {
+        if (tutar <= 0) {
+            throw new IllegalArgumentException("Yuklenecek tutar 0'dan buyuk olmali.");
+        }
+        Kullanici k = kullaniciDepo.tumunuGetir().stream()
+                .filter(u -> u.getKullaniciAdi().equalsIgnoreCase(kullaniciAdi))
+                .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Kullanici bulunamadi: " + kullaniciAdi));
-        if (!(kullanici instanceof Uye uye)) {
-            throw new IllegalStateException("Yalnizca uye hesaplarina bakiye yuklenebilir.");
+        if (!(k instanceof Uye uye)) {
+            throw new IllegalArgumentException("Sadece UYE hesaplarina bakiye yuklenebilir.");
         }
         uye.bakiyeYukle(tutar);
-        return uye.getBakiye();
+        return uye;
     }
 }

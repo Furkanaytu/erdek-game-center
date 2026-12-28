@@ -11,6 +11,8 @@ public class KonsolMenu {
     private final OyunIstemcisi istemci;
     private volatile String aktifLobiId;
     private volatile String bekleyenLobiId;
+    private volatile boolean girisBasarili;
+    private volatile boolean girisYanitiGeldi;
 
     public KonsolMenu(String host, int port) {
         this.istemci = new OyunIstemcisi(host, port);
@@ -27,14 +29,60 @@ public class KonsolMenu {
             return;
         }
 
-        System.out.print("Kullanici adiniz (orn. furkan): ");
-        String kullaniciAdi = scanner.nextLine().trim();
-        if (kullaniciAdi.isEmpty()) {
-            kullaniciAdi = "misafir";
+        String kullaniciAdi = null;
+        while (!girisBasarili) {
+            System.out.println("\n=== ERDEK GAME CENTER ===");
+            System.out.println("1) Giris Yap");
+            System.out.println("2) Kayit Ol");
+            System.out.println("0) Cikis");
+            System.out.print("Seciminiz: ");
+            String baslangicSecim = scanner.nextLine().trim();
+
+            if ("0".equals(baslangicSecim)) {
+                istemci.kapat();
+                System.out.println("Baglanti kapatildi. Gorusuruz!");
+                return;
+            } else if ("2".equals(baslangicSecim)) {
+                kayitOlEkrani(scanner);
+                try {
+                    Thread.sleep(250);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                continue;
+            } else if (!"1".equals(baslangicSecim)) {
+                System.out.println("Gecersiz secim.");
+                continue;
+            }
+
+            System.out.print("Kullanici adiniz (orn. furkan): ");
+            kullaniciAdi = scanner.nextLine().trim();
+            if (kullaniciAdi.isEmpty()) {
+                System.out.println("Kullanici adi bos olamaz.");
+                continue;
+            }
+            System.out.print("Sifreniz: ");
+            String sifre = scanner.nextLine().trim();
+
+            girisYanitiGeldi = false;
+            girisBasarili = false;
+            istemci.girisYap(kullaniciAdi, sifre);
+
+            int beklemeSayaci = 0;
+            while (!girisYanitiGeldi && beklemeSayaci < 20) {
+                try {
+                    Thread.sleep(100);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+                beklemeSayaci++;
+            }
+
+            if (!girisBasarili) {
+                System.out.println("Giris basarisiz. Lutfen tekrar deneyin.\n");
+            }
         }
-        System.out.print("Sifreniz: ");
-        String sifre = scanner.nextLine().trim();
-        istemci.girisYap(kullaniciAdi, sifre);
 
         boolean calisiyor = true;
         while (calisiyor) {
@@ -64,6 +112,7 @@ public class KonsolMenu {
                 case "20" -> siparisDurumGuncelleEkrani(scanner);
                 case "21" -> turnuvaDurumGuncelleEkrani(scanner);
                 case "22" -> istemci.raporGor();
+                case "23" -> stokGuncelleEkrani(scanner);
                 case "0" -> {
                     calisiyor = false;
                     istemci.kapat();
@@ -82,9 +131,9 @@ public class KonsolMenu {
         System.out.println("3) Lobiye Katil            9) Masa Kapat & Tahsil Et    15) Turnuvalari Listele");
         System.out.println("4) Lobi Sohbeti           10) Kafe Urunlerini Listele  16) Turnuva Olustur (Admin)");
         System.out.println("5) Genel Sohbet           11) Kafe Siparisi Ver        17) Turnuvaya Katil");
-        System.out.println("6) Lobiden Ayril          12) Bakiye Yukle             18) Kayit Ol");
+        System.out.println("6) Lobiden Ayril          12) Bakiye Yukle             18) Yeni Uye Kaydi (Admin)");
         System.out.println("19) Tum Siparisler (Admin) 20) Siparis Durum Guncelle (Admin) 21) Turnuva Durum Guncelle (Admin)");
-        System.out.println("22) Gunluk Rapor / Kasa Ozeti (Admin)");
+        System.out.println("22) Gunluk Rapor / Kasa Ozeti (Admin)  23) Stok Guncelle (Admin)");
         System.out.println("0) Cikis");
         System.out.print("Seciminiz: ");
     }
@@ -255,8 +304,30 @@ public class KonsolMenu {
         }
     }
 
+    private void stokGuncelleEkrani(Scanner scanner) {
+        System.out.print("Urun ID (orn. U-1): ");
+        String urunId = scanner.nextLine().trim();
+        System.out.print("Yeni Stok Adedi: ");
+        String stokStr = scanner.nextLine().trim();
+        if (!urunId.isEmpty() && !stokStr.isEmpty()) {
+            istemci.stokGuncelle(urunId, stokStr);
+        }
+    }
+
     private synchronized void gelenPaketiYazdir(MesajPaketi paket) {
         System.out.println();
+        String icerik = paket.getIcerik() == null ? "" : paket.getIcerik();
+
+        if (!girisBasarili) {
+            if (paket.getKomut() == KomutTipi.BASARILI && icerik.startsWith("Giris basarili")) {
+                girisBasarili = true;
+                girisYanitiGeldi = true;
+            } else if (paket.getKomut() == KomutTipi.HATA && icerik.toLowerCase().contains("sifre hatali")) {
+                girisBasarili = false;
+                girisYanitiGeldi = true;
+            }
+        }
+
         if (paket.getKomut() == KomutTipi.LOBI_LISTELE
                 || paket.getKomut() == KomutTipi.MASA_LISTELE
                 || paket.getKomut() == KomutTipi.URUN_LISTELE
@@ -264,7 +335,7 @@ public class KonsolMenu {
                 || paket.getKomut() == KomutTipi.SIPARIS_LISTELE
                 || paket.getKomut() == KomutTipi.TURNUVA_LISTELE) {
             System.out.println("[" + paket.getKomut().name() + "]");
-            for (String satir : paket.getIcerik().split(" ; ")) {
+            for (String satir : icerik.split(" ; ")) {
                 System.out.println("  * " + satir);
             }
             return;
@@ -286,7 +357,7 @@ public class KonsolMenu {
                 : paket.getKomut().name();
 
         System.out.println("[" + etiket + "] "
-                + gonderen + " -> " + paket.getHedef() + " : " + paket.getIcerik());
+                + gonderen + " -> " + paket.getHedef() + " : " + icerik);
     }
 
     public static void main(String[] args) {

@@ -6,6 +6,8 @@ out/
 !**/src/main/**/out/
 !**/src/test/**/out/
 .kotlin
+data-test/
+.idea/workspace.xml
 
 ### Eclipse ###
 .apt_generated

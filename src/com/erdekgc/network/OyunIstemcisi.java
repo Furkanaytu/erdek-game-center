@@ -170,6 +170,10 @@ public class OyunIstemcisi {
         gonder(new MesajPaketi(KomutTipi.SIPARIS_DURUM_GUNCELLE, kullaniciAdi, siparisId, yeniDurum));
     }
 
+    public void stokGuncelle(String urunId, String yeniStok) {
+        gonder(new MesajPaketi(KomutTipi.STOK_GUNCELLE, kullaniciAdi, urunId, yeniStok));
+    }
+
     public void turnuvaDurumGuncelle(String turnuvaId, String yeniDurum) {
         gonder(new MesajPaketi(KomutTipi.TURNUVA_DURUM_GUNCELLE, kullaniciAdi, turnuvaId, yeniDurum));
     }

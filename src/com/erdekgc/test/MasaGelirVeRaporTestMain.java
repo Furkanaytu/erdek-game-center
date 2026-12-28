@@ -1,5 +1,6 @@
-package com.erdekgc;
+package com.erdekgc.test;
 
+import com.erdekgc.DemoVeriYukleyici;
 import com.erdekgc.network.OyunIstemcisi;
 import com.erdekgc.network.OyunSunucusu;
 import com.erdekgc.repository.BilgisayarDepo;
@@ -17,11 +18,10 @@ import com.erdekgc.service.SohbetServisi;
 import com.erdekgc.service.TurnuvaServisi;
 
 import java.io.IOException;
-import java.util.concurrent.atomic.AtomicReference;
 
-public class RaporVeAdminTestMain {
+public class MasaGelirVeRaporTestMain {
     public static void main(String[] args) throws Exception {
-        int port = 5557; // Onceki test portlariyla cakismasin
+        int port = 5558; // Onceki test portlariyla cakismasin
 
         KullaniciDepo kullaniciDepo = new KullaniciDepo();
         BilgisayarDepo bilgisayarDepo = new BilgisayarDepo();
@@ -55,65 +55,44 @@ public class RaporVeAdminTestMain {
         sunucuThread.start();
         Thread.sleep(400);
 
-        AtomicReference<String> iptalEdilecekSiparisId = new AtomicReference<>();
-
         OyunIstemcisi admin = new OyunIstemcisi("localhost", port);
         admin.setPaketDinleyici(p -> System.out.println("[ADMIN]  " + p.getKomut() + " -> " + p.getIcerik()));
 
         OyunIstemcisi furkan = new OyunIstemcisi("localhost", port);
         furkan.setPaketDinleyici(p -> System.out.println("[FURKAN] " + p.getKomut() + " -> " + p.getIcerik()));
 
-        OyunIstemcisi ahmet = new OyunIstemcisi("localhost", port);
-        ahmet.setPaketDinleyici(p -> System.out.println("[AHMET]  " + p.getKomut() + " -> " + p.getIcerik()));
-
         admin.baglan();
         furkan.baglan();
-        ahmet.baglan();
 
         System.out.println("\n--- 1) GIRISLER ---");
         admin.girisYap("admin", "1234");
         furkan.girisYap("furkan", "1234");
-        ahmet.girisYap("ahmet", "1234");
         Thread.sleep(200);
 
-        System.out.println("\n--- 2) TEST VERISI (SIPARIS & TURNUVA) ---");
-        furkan.siparisVer("U-1", "2"); // Tost x2
-        ahmet.siparisVer("U-1", "1");  // Tost x1 (toplam 3 adet -> en cok satan Tost olmali)
+        System.out.println("\n--- 2) MASA ACMA VE KAPATMA ---");
+        String masaNo = "1"; // veya: String.valueOf(bilgisayarDepo.tumunuGetir().get(0).getMasaNo());
+        furkan.masaAc(masaNo);
         Thread.sleep(150);
-        // Ikinci siparisi iptal etmek icin ID'sini dogrudan depodan alalim
-        if (!siparisDepo.tumunuGetir().isEmpty()) {
-            iptalEdilecekSiparisId.set(siparisDepo.tumunuGetir().get(0).getId());
-        }
+        furkan.masaKapat(masaNo, "60");
+        Thread.sleep(150);
 
-        admin.turnuvaOlustur("T-1", "Valorant Gece", "Valorant", 4, 3000);
+        System.out.println("\n--- 3) SIPARIS VE TURNUVA ---");
+        furkan.siparisVer("U-1", "1");
+        Thread.sleep(150);
+        admin.turnuvaOlustur("T-1", "CS2 Gece", "CS2", 4, 2000);
         Thread.sleep(150);
         furkan.turnuvayaKatil("T-1");
-        ahmet.turnuvayaKatil("T-1");
         Thread.sleep(150);
 
-        System.out.println("\n--- 3) NEGATIF YETKI TESTLERI (UYE -> ADMIN KOMUTU) ---");
-        furkan.tumSiparisleriListele(); // HATA: ADMIN yetkisi gerekli
-        furkan.raporGor();              // HATA: ADMIN yetkisi gerekli
-        Thread.sleep(150);
-
-        System.out.println("\n--- 4) ADMIN KOMUTLARI (LISTELE & DURUM GUNCELLE) ---");
-        admin.tumSiparisleriListele();
-        Thread.sleep(150);
-        if (iptalEdilecekSiparisId.get() != null) {
-            admin.siparisDurumGuncelle(iptalEdilecekSiparisId.get(), "IPTAL");
-        }
-        admin.turnuvaDurumGuncelle("T-1", "DEVAM_EDIYOR");
-        Thread.sleep(150);
-
-        System.out.println("\n--- 5) GUNLUK RAPOR / KASA OZETI ---");
-        // Beklenen: Siparis: 2 (Iptal: 1), ciroda iptal dusulmus olacak, Turnuva: 1 (Katilimci: 2)
+        System.out.println("\n--- 4) RAPOR_GOR (MASA + SIPARIS + GENEL TOPLAM) ---");
+        System.out.println("MasaServisi -> Kapanan Masa: " + masaServisi.getKapananMasaSayisi()
+                + " | Toplam Masa Geliri: " + masaServisi.getToplamMasaGeliri() + " TL");
         admin.raporGor();
         Thread.sleep(200);
 
         admin.kapat();
         furkan.kapat();
-        ahmet.kapat();
         sunucu.durdur();
-        System.out.println("\nRapor ve admin testleri tamamlandi.");
+        System.out.println("\nMasa gelir ve rapor testi tamamlandi.");
     }
 }

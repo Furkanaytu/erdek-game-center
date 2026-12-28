@@ -1,10 +1,12 @@
 package com.erdekgc.service;
 
 import com.erdekgc.model.*;
+import com.erdekgc.model.enums.MasaDurumu;
 import com.erdekgc.model.enums.Rol;
 import com.erdekgc.model.enums.SiparisDurumu;
 import com.erdekgc.model.enums.TurnuvaDurumu;
 import com.erdekgc.model.enums.UyelikTipi;
+import com.erdekgc.repository.BilgisayarDepo;
 import com.erdekgc.repository.KullaniciDepo;
 import com.erdekgc.repository.SiparisDepo;
 import com.erdekgc.repository.TurnuvaDepo;
@@ -29,14 +31,21 @@ public class VeriKalicilikServisi {
 
     private final Path veriKlasoru;
     private final KullaniciDepo kullaniciDepo;
+    private final BilgisayarDepo bilgisayarDepo;
     private final UrunDepo urunDepo;
     private final SiparisDepo siparisDepo;
     private final TurnuvaDepo turnuvaDepo;
 
-    public VeriKalicilikServisi(Path veriKlasoru, KullaniciDepo kullaniciDepo, UrunDepo urunDepo, SiparisDepo siparisDepo, TurnuvaDepo turnuvaDepo) {
+    public VeriKalicilikServisi(Path veriKlasoru,
+                                KullaniciDepo kullaniciDepo,
+                                BilgisayarDepo bilgisayarDepo,
+                                UrunDepo urunDepo,
+                                SiparisDepo siparisDepo,
+                                TurnuvaDepo turnuvaDepo) {
         this.veriKlasoru = Objects.requireNonNull(veriKlasoru, "Veri klasoru null olamaz.");
-        this.kullaniciDepo = Objects.requireNonNull(kullaniciDepo, "KullaniciDepo null olamaz");
-        this.urunDepo = Objects.requireNonNull(urunDepo, "UrunDepo null olamaz");
+        this.kullaniciDepo = Objects.requireNonNull(kullaniciDepo, "KullaniciDepo null olamaz.");
+        this.bilgisayarDepo = Objects.requireNonNull(bilgisayarDepo, "BilgisayarDepo null olamaz.");
+        this.urunDepo = Objects.requireNonNull(urunDepo, "UrunDepo null olamaz.");
         this.siparisDepo = Objects.requireNonNull(siparisDepo, "SiparisDepo null olamaz.");
         this.turnuvaDepo = Objects.requireNonNull(turnuvaDepo, "TurnuvaDepo null olamaz.");
     }
@@ -44,6 +53,7 @@ public class VeriKalicilikServisi {
     public synchronized void kaydetHepsi() throws IOException {
         Files.createDirectories(veriKlasoru);
         kullanicilariKaydet();
+        bilgisayarlariKaydet();
         urunleriKaydet();
         siparisleriKaydet();
         turnuvalariKaydet();
@@ -54,6 +64,7 @@ public class VeriKalicilikServisi {
             return;
         }
         kullanicilariYukle();
+        bilgisayarlariYukle();
         urunleriYukle();
         siparisleriYukle();
         turnuvalariYukle();
@@ -122,6 +133,76 @@ public class VeriKalicilikServisi {
         }
     }
 
+    private void bilgisayarlariKaydet() throws IOException {
+        Path dosya = veriKlasoru.resolve("bilgisayarlar.json");
+        List<Bilgisayar> liste = bilgisayarDepo.tumunuGetir();
+        StringBuilder sb = new StringBuilder();
+        sb.append("[\n");
+        for (int i = 0; i < liste.size(); i++) {
+            Bilgisayar b = liste.get(i);
+            sb.append("  {\n")
+                    .append("    \"id\": \"").append(jsonEscape(b.getId())).append("\",\n")
+                    .append("    \"masaNo\": ").append(b.getMasaNo()).append(",\n")
+                    .append("    \"saatlikUcret\": ").append(b.getSaatlikUcret()).append(",\n")
+                    .append("    \"durum\": \"").append(b.getDurum().name()).append("\"");
+
+            if (b instanceof VipPC vip) {
+                sb.append(",\n    \"tip\": \"VIP\"")
+                        .append(",\n    \"ekranKarti\": \"").append(jsonEscape(vip.getEkranKarti())).append("\"")
+                        .append(",\n    \"monitorHz\": ").append(vip.getMonitorHz())
+                        .append(",\n    \"ozelOda\": ").append(vip.isOzelOda());
+            } else if (b instanceof StandartPC std) {
+                sb.append(",\n    \"tip\": \"STANDART\"")
+                        .append(",\n    \"ekranKarti\": \"").append(jsonEscape(std.getEkranKarti())).append("\"")
+                        .append(",\n    \"monitorHz\": ").append(std.getMonitorHz());
+            }
+
+            sb.append("\n  }");
+            if (i < liste.size() - 1) {
+                sb.append(",");
+            }
+            sb.append("\n");
+        }
+        sb.append("]\n");
+        Files.writeString(dosya, sb.toString(), StandardCharsets.UTF_8);
+    }
+
+    private void bilgisayarlariYukle() throws IOException {
+        Path dosya = veriKlasoru.resolve("bilgisayarlar.json");
+        if (!Files.exists(dosya)) {
+            return;
+        }
+        String icerik = Files.readString(dosya, StandardCharsets.UTF_8);
+        for (Map<String, String> alanlar : jsonNesneleriniCoz(icerik)) {
+            String id = alanlar.get("id");
+            String masaNoStr = alanlar.get("masaNo");
+            String ucretStr = alanlar.get("saatlikUcret");
+            String durumStr = alanlar.get("durum");
+            String tip = alanlar.getOrDefault("tip", "STANDART").trim();
+            String ekranKarti = alanlar.getOrDefault("ekranKarti", "RTX 3060");
+            String hzStr = alanlar.getOrDefault("monitorHz", "144").trim();
+
+            if (id == null || masaNoStr == null || ucretStr == null) {
+                continue;
+            }
+            int masaNo = Integer.parseInt(masaNoStr.trim());
+            double saatlikUcret = Double.parseDouble(ucretStr.trim());
+            int monitorHz = Integer.parseInt(hzStr);
+
+            Bilgisayar b;
+            if ("VIP".equalsIgnoreCase(tip)) {
+                boolean ozelOda = Boolean.parseBoolean(alanlar.getOrDefault("ozelOda", "false").trim());
+                b = new VipPC(id, masaNo, saatlikUcret, ekranKarti, monitorHz, ozelOda);
+            } else {
+                b = new StandartPC(id, masaNo, saatlikUcret, ekranKarti, monitorHz);
+            }
+            if (durumStr != null && !durumStr.isBlank()) {
+                b.setDurum(MasaDurumu.valueOf(durumStr.trim()));
+            }
+            bilgisayarDepo.kaydet(b);
+        }
+    }
+
     private void urunleriKaydet() throws IOException {
         Path dosya = veriKlasoru.resolve("urunler.json");
         List<Urun> liste = urunDepo.tumunuGetir();
@@ -138,7 +219,7 @@ public class VeriKalicilikServisi {
 
             if (u instanceof Yiyecek yiyecek) {
                 sb.append(",\n    \"sicakServis\": ").append(yiyecek.isSicakServis());
-            } else if (u instanceof Icecek icecek){
+            } else if (u instanceof Icecek icecek) {
                 sb.append(",\n    \"hacimMl\": ").append(icecek.getHacimMl());
             }
 
@@ -299,8 +380,8 @@ public class VeriKalicilikServisi {
         }
     }
 
-    private List<Map<String, String>> jsonNesneleriniCoz(String json) {
-        List<Map<String, String>> sonuc = new ArrayList<>();
+    private List<Map<String,String>> jsonNesneleriniCoz(String json) {
+        List<Map<String,String>> sonuc = new ArrayList<>();
         Matcher nesneMatcher = NESNE_PATTERN.matcher(json);
         while (nesneMatcher.find()) {
             String govde = nesneMatcher.group(1);

@@ -1,5 +1,6 @@
-package com.erdekgc;
+package com.erdekgc.test;
 
+import com.erdekgc.DemoVeriYukleyici;
 import com.erdekgc.network.OyunIstemcisi;
 import com.erdekgc.network.OyunSunucusu;
 import com.erdekgc.repository.BilgisayarDepo;
@@ -18,9 +19,9 @@ import com.erdekgc.service.TurnuvaServisi;
 
 import java.io.IOException;
 
-public class MasaGelirVeRaporTestMain {
+public class AgVeLobiTestMain {
     public static void main(String[] args) throws Exception {
-        int port = 5558; // Onceki test portlariyla cakismasin
+        int port = 5556; // Acik kalan 5555 portuyla cakismasin
 
         KullaniciDepo kullaniciDepo = new KullaniciDepo();
         BilgisayarDepo bilgisayarDepo = new BilgisayarDepo();
@@ -60,38 +61,59 @@ public class MasaGelirVeRaporTestMain {
         OyunIstemcisi furkan = new OyunIstemcisi("localhost", port);
         furkan.setPaketDinleyici(p -> System.out.println("[FURKAN] " + p.getKomut() + " -> " + p.getIcerik()));
 
+        OyunIstemcisi ahmet = new OyunIstemcisi("localhost", port);
+        ahmet.setPaketDinleyici(p -> System.out.println("[AHMET]  " + p.getKomut() + " -> " + p.getIcerik()));
+
         admin.baglan();
         furkan.baglan();
+        ahmet.baglan();
 
-        System.out.println("\n--- 1) GIRISLER ---");
+        System.out.println("\n--- 1) NEGATIF AUTH TESTI ---");
+        furkan.girisYap("furkan", "yanlis");
+        Thread.sleep(150);
+        furkan.masalariListele(); // HATA: Once giris yapmalisiniz
+        Thread.sleep(150);
+
+        System.out.println("\n--- 2) GECERLI GIRIS & BAKIYE ---");
         admin.girisYap("admin", "1234");
         furkan.girisYap("furkan", "1234");
+        ahmet.girisYap("ahmet", "1234");
         Thread.sleep(200);
-
-        System.out.println("\n--- 2) MASA ACMA VE KAPATMA ---");
-        String masaNo = "1"; // veya: String.valueOf(bilgisayarDepo.tumunuGetir().get(0).getMasaNo());
-        furkan.masaAc(masaNo);
-        Thread.sleep(150);
-        furkan.masaKapat(masaNo, "60");
+        furkan.bakiyeGor();
         Thread.sleep(150);
 
-        System.out.println("\n--- 3) SIPARIS VE TURNUVA ---");
-        furkan.siparisVer("U-1", "1");
+        System.out.println("\n--- 3) TURNUVA (YETKI + SIRALAMA + KATILIM) ---");
+        furkan.turnuvaOlustur("T-0", "Yetkisiz", "CS2", 8, 500); // HATA: yetki yok
         Thread.sleep(150);
-        admin.turnuvaOlustur("T-1", "CS2 Gece", "CS2", 4, 2000);
+        admin.turnuvaOlustur("T-1", "Erdek CS2 Cup", "CS2", 8, 1500);
+        admin.turnuvaOlustur("T-2", "Valorant Gece", "Valorant", 4, 3000);
+        Thread.sleep(200);
+        furkan.turnuvalariListele(); // T-2 (3000 TL) ustte gelmeli
         Thread.sleep(150);
-        furkan.turnuvayaKatil("T-1");
+        furkan.turnuvayaKatil("T-2");
+        ahmet.turnuvayaKatil("T-2");
         Thread.sleep(150);
 
-        System.out.println("\n--- 4) RAPOR_GOR (MASA + SIPARIS + GENEL TOPLAM) ---");
-        System.out.println("MasaServisi -> Kapanan Masa: " + masaServisi.getKapananMasaSayisi()
-                + " | Toplam Masa Geliri: " + masaServisi.getToplamMasaGeliri() + " TL");
-        admin.raporGor();
+        System.out.println("\n--- 4) SIPARIS + SIPARISLERIM + NEGATIF STOK ---");
+        furkan.siparisVer("U-1", "2");
+        Thread.sleep(150);
+        furkan.siparislerim(); // S-... kaydi gorunmeli
+        Thread.sleep(150);
+        furkan.siparisVer("U-1", "99"); // HATA: Yetersiz stok
+        Thread.sleep(150);
+
+        System.out.println("\n--- 5) MASA + DOLU MASA NEGATIF TESTI ---");
+        furkan.masaAc("1");
+        Thread.sleep(150);
+        ahmet.masaAc("1"); // HATA: Masa #1 bos degil
+        Thread.sleep(150);
+        furkan.masaKapat("1", "60");
         Thread.sleep(200);
 
         admin.kapat();
         furkan.kapat();
+        ahmet.kapat();
         sunucu.durdur();
-        System.out.println("\nMasa gelir ve rapor testi tamamlandi.");
+        System.out.println("\nTum testler tamamlandi.");
     }
 }

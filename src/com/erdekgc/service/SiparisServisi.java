@@ -62,6 +62,19 @@ public class SiparisServisi {
         return urunDepo.stoktaOlanlariGetir();
     }
 
+    public synchronized Urun stokGuncelle(String urunId, int yeniStok) {
+        if (urunId == null || urunId.isBlank()) {
+            throw new IllegalArgumentException("Urun ID bos olamaz.");
+        }
+        if (yeniStok < 0) {
+            throw new IllegalArgumentException("Stok negatif olamaz.");
+        }
+        Urun urun = urunDepo.idIleBul(urunId.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Urun bulunamadi: " + urunId));
+        urun.setStokAdedi(yeniStok);
+        return urun;
+    }
+
     public synchronized String siparisVer(String kullaniciAdi, String urunId, int adet) {
         if (kullaniciAdi == null || kullaniciAdi.isBlank()) {
             throw new IllegalArgumentException("Kullanici adi bos olamaz.");

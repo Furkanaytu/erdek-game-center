@@ -1,5 +1,6 @@
-package com.erdekgc;
+package com.erdekgc.test;
 
+import com.erdekgc.DemoVeriYukleyici;
 import com.erdekgc.network.OyunIstemcisi;
 import com.erdekgc.network.OyunSunucusu;
 import com.erdekgc.repository.BilgisayarDepo;
@@ -17,10 +18,11 @@ import com.erdekgc.service.SohbetServisi;
 import com.erdekgc.service.TurnuvaServisi;
 
 import java.io.IOException;
+import java.util.concurrent.atomic.AtomicReference;
 
-public class AgVeLobiTestMain {
+public class RaporVeAdminTestMain {
     public static void main(String[] args) throws Exception {
-        int port = 5556; // Acik kalan 5555 portuyla cakismasin
+        int port = 5557; // Onceki test portlariyla cakismasin
 
         KullaniciDepo kullaniciDepo = new KullaniciDepo();
         BilgisayarDepo bilgisayarDepo = new BilgisayarDepo();
@@ -54,6 +56,8 @@ public class AgVeLobiTestMain {
         sunucuThread.start();
         Thread.sleep(400);
 
+        AtomicReference<String> iptalEdilecekSiparisId = new AtomicReference<>();
+
         OyunIstemcisi admin = new OyunIstemcisi("localhost", port);
         admin.setPaketDinleyici(p -> System.out.println("[ADMIN]  " + p.getKomut() + " -> " + p.getIcerik()));
 
@@ -67,52 +71,50 @@ public class AgVeLobiTestMain {
         furkan.baglan();
         ahmet.baglan();
 
-        System.out.println("\n--- 1) NEGATIF AUTH TESTI ---");
-        furkan.girisYap("furkan", "yanlis");
-        Thread.sleep(150);
-        furkan.masalariListele(); // HATA: Once giris yapmalisiniz
-        Thread.sleep(150);
-
-        System.out.println("\n--- 2) GECERLI GIRIS & BAKIYE ---");
+        System.out.println("\n--- 1) GIRISLER ---");
         admin.girisYap("admin", "1234");
         furkan.girisYap("furkan", "1234");
         ahmet.girisYap("ahmet", "1234");
         Thread.sleep(200);
-        furkan.bakiyeGor();
+
+        System.out.println("\n--- 2) TEST VERISI (SIPARIS & TURNUVA) ---");
+        furkan.siparisVer("U-1", "2"); // Tost x2
+        ahmet.siparisVer("U-1", "1");  // Tost x1 (toplam 3 adet -> en cok satan Tost olmali)
+        Thread.sleep(150);
+        // Ikinci siparisi iptal etmek icin ID'sini dogrudan depodan alalim
+        if (!siparisDepo.tumunuGetir().isEmpty()) {
+            iptalEdilecekSiparisId.set(siparisDepo.tumunuGetir().get(0).getId());
+        }
+
+        admin.turnuvaOlustur("T-1", "Valorant Gece", "Valorant", 4, 3000);
+        Thread.sleep(150);
+        furkan.turnuvayaKatil("T-1");
+        ahmet.turnuvayaKatil("T-1");
         Thread.sleep(150);
 
-        System.out.println("\n--- 3) TURNUVA (YETKI + SIRALAMA + KATILIM) ---");
-        furkan.turnuvaOlustur("T-0", "Yetkisiz", "CS2", 8, 500); // HATA: yetki yok
-        Thread.sleep(150);
-        admin.turnuvaOlustur("T-1", "Erdek CS2 Cup", "CS2", 8, 1500);
-        admin.turnuvaOlustur("T-2", "Valorant Gece", "Valorant", 4, 3000);
-        Thread.sleep(200);
-        furkan.turnuvalariListele(); // T-2 (3000 TL) ustte gelmeli
-        Thread.sleep(150);
-        furkan.turnuvayaKatil("T-2");
-        ahmet.turnuvayaKatil("T-2");
+        System.out.println("\n--- 3) NEGATIF YETKI TESTLERI (UYE -> ADMIN KOMUTU) ---");
+        furkan.tumSiparisleriListele(); // HATA: ADMIN yetkisi gerekli
+        furkan.raporGor();              // HATA: ADMIN yetkisi gerekli
         Thread.sleep(150);
 
-        System.out.println("\n--- 4) SIPARIS + SIPARISLERIM + NEGATIF STOK ---");
-        furkan.siparisVer("U-1", "2");
+        System.out.println("\n--- 4) ADMIN KOMUTLARI (LISTELE & DURUM GUNCELLE) ---");
+        admin.tumSiparisleriListele();
         Thread.sleep(150);
-        furkan.siparislerim(); // S-... kaydi gorunmeli
-        Thread.sleep(150);
-        furkan.siparisVer("U-1", "99"); // HATA: Yetersiz stok
+        if (iptalEdilecekSiparisId.get() != null) {
+            admin.siparisDurumGuncelle(iptalEdilecekSiparisId.get(), "IPTAL");
+        }
+        admin.turnuvaDurumGuncelle("T-1", "DEVAM_EDIYOR");
         Thread.sleep(150);
 
-        System.out.println("\n--- 5) MASA + DOLU MASA NEGATIF TESTI ---");
-        furkan.masaAc("1");
-        Thread.sleep(150);
-        ahmet.masaAc("1"); // HATA: Masa #1 bos degil
-        Thread.sleep(150);
-        furkan.masaKapat("1", "60");
+        System.out.println("\n--- 5) GUNLUK RAPOR / KASA OZETI ---");
+        // Beklenen: Siparis: 2 (Iptal: 1), ciroda iptal dusulmus olacak, Turnuva: 1 (Katilimci: 2)
+        admin.raporGor();
         Thread.sleep(200);
 
         admin.kapat();
         furkan.kapat();
         ahmet.kapat();
         sunucu.durdur();
-        System.out.println("\nTum testler tamamlandi.");
+        System.out.println("\nRapor ve admin testleri tamamlandi.");
     }
 }

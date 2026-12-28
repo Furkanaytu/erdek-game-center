@@ -1,19 +1,17 @@
 package com.erdekgc.network;
 
+import com.erdekgc.model.Kullanici;
 import com.erdekgc.model.Lobi;
+import com.erdekgc.model.Urun;
 import com.erdekgc.model.Uye;
 import com.erdekgc.model.enums.Rol;
 import com.erdekgc.model.enums.UyelikTipi;
 import com.erdekgc.repository.LobiDepo;
 import com.erdekgc.repository.SohbetOdasiDepo;
-import com.erdekgc.service.KullaniciServisi;
-import com.erdekgc.service.LobiServisi;
-import com.erdekgc.service.MasaServisi;
-import com.erdekgc.service.SiparisServisi;
-import com.erdekgc.service.SohbetServisi;
-import com.erdekgc.service.TurnuvaServisi;
+import com.erdekgc.service.*;
 
 import java.io.IOException;
+import java.io.ObjectOutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.*;
@@ -176,6 +174,7 @@ public class OyunSunucusu {
             case URUN_LISTELE -> urunListeleIsle(kaynak);
             case SIPARIS_VER -> siparisVerIsle(kaynak, paket);
             case BAKIYE_YUKLE -> bakiyeYukleIsle(kaynak, paket);
+            case STOK_GUNCELLE -> stokGuncelleIsle(kaynak, paket);
             case SIPARISLERIM -> siparislerimIsle(kaynak);
             case TURNUVA_LISTELE -> turnuvaListeleIsle(kaynak);
             case TURNUVA_OLUSTUR -> turnuvaOlusturIsle(kaynak, paket);
@@ -432,7 +431,7 @@ public class OyunSunucusu {
         }
         try {
             double tutar = Double.parseDouble(paket.getHedef().trim());
-            double yeniBakiye = kullaniciServisi.bakiyeYukle(kaynak.getKullaniciAdi(), tutar);
+            double yeniBakiye = kullaniciServisi.bakiyeYukle(kaynak.getKullaniciAdi(), tutar).getBakiye();
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(),
                     String.format("Bakiye yuklendi. Yeni bakiye: %.2f TL", yeniBakiye)));
         } catch (Exception e) {
@@ -471,6 +470,13 @@ public class OyunSunucusu {
     }
 
     private void kayitOlIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (kaynak.getRol() != null && kaynak.getRol() != Rol.ADMIN) {
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(),
+                    "Giris yaptiktan sonra sadece ADMIN yeni uye kaydi olusturabilir."));
+            return;
+        }
+
         if (kullaniciServisi == null) {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Kullanici servisi aktif degil."));
             return;
@@ -701,5 +707,35 @@ public class OyunSunucusu {
             return false;
         }
         return true;
+    }
+
+    private void stokGuncelleIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
+        if (!girisKontrol(kaynak) || siparisServisi == null) {
+            return;
+        }
+        if (kaynak.getRol() != Rol.ADMIN) {
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(),
+                    "Bu islem icin ADMIN yetkisi gerekli."));
+            return;
+        }
+        if (paket.getHedef() == null || paket.getHedef().isBlank()
+                || paket.getIcerik() == null || paket.getIcerik().isBlank()) {
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(),
+                    "Format: hedef=urunId, icerik=yeniStok"));
+            return;
+        }
+        try {
+            String urunId = paket.getHedef().trim();
+            int yeniStok = Integer.parseInt(paket.getIcerik().trim());
+            Urun u = siparisServisi.stokGuncelle(urunId, yeniStok);
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(),
+                    u.getAd() + " yeni stok: " + u.getStokAdedi()));
+        } catch (Exception e) {
+            kaynak.mesajGonder(new MesajPaketi(
+                    KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), e.getMessage()));
+        }
     }
 }
