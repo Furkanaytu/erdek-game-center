@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+// Genel sohbet odası ve lobi sohbet odalarına gelen mesajları doğrulayıp kaydeden servis
 public class SohbetServisi {
     public static final String VARSAYILAN_GENEL_ODA_ID = "genel";
 
@@ -23,6 +24,7 @@ public class SohbetServisi {
         this.sohbetDepo = Objects.requireNonNull(sohbetDepo, "SohbetOdasiDepo null olamaz.");
         this.lobiDepo = Objects.requireNonNull(lobiDepo, "LobiDepo null olamaz.");
 
+        // Sistem ilk açıldığında "genel" odası yoksa otomatik oluşturuyoruz
         if (!this.sohbetDepo.varMi(VARSAYILAN_GENEL_ODA_ID)) {
             this.sohbetDepo.kaydet(new GenelSohbetOdasi(VARSAYILAN_GENEL_ODA_ID, "Genel Sohbet"));
         }
@@ -37,6 +39,7 @@ public class SohbetServisi {
                 });
     }
 
+    // Önce kayıtlı sohbet odalarına bakar, bulamazsa lobi ID'si olarak arar
     public Optional<SohbetOdasi> odaBul(String odaId) {
         if (odaId == null || odaId.isBlank()) {
             return Optional.empty();
@@ -52,6 +55,7 @@ public class SohbetServisi {
         return sohbetDepo.tumunuGetir();
     }
 
+    // Gelen mesaj paketini kontrol edip ilgili odaya yazar ve yayınlanacak SOHBET_AL paketini döner
     public MesajPaketi mesajIsle(MesajPaketi gelenPaket) {
         if (gelenPaket == null) {
             return new MesajPaketi(KomutTipi.HATA, "SUNUCU", "MISAFIR", "Boş mesaj paketi.");
@@ -74,6 +78,7 @@ public class SohbetServisi {
             return new MesajPaketi(KomutTipi.HATA, "SUNUCU", gonderen, "Sohbet odası bulunamadı: " + hedefOdaId);
         }
 
+        // Oda türüne göre kapalı veya kilitli olma durumunu kontrol ediyoruz
         SohbetOdasi hedefOda = hedefOdaOpt.get();
         if (hedefOda instanceof GenelSohbetOdasi genelOda && !genelOda.isAktif()) {
             return new MesajPaketi(KomutTipi.HATA, "SUNUCU", gonderen, "Genel sohbet odası şu an kapalı.");

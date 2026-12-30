@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
+// Turnuva oluşturma, sıralı listeleme, katılım ve durum güncelleme servisi
 public class TurnuvaServisi {
     private final TurnuvaDepo turnuvaDepo;
 
@@ -24,6 +25,7 @@ public class TurnuvaServisi {
         return turnuva;
     }
 
+    // Turnuva modelindeki Comparable sırasına göre listeler
     public List<Turnuva> siraliListele() {
         return turnuvaDepo.tumunuGetir().stream()
                 .sorted(Comparator.naturalOrder())

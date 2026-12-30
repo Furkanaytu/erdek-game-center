@@ -12,10 +12,13 @@ import com.erdekgc.service.KullaniciServisi;
 import com.erdekgc.service.MasaServisi;
 import com.erdekgc.service.SiparisServisi;
 
+// Uygulama ilk kez çalıştığında boş kalmasın diye hazır demo verileri yükleyen yardımcı sınıf
 public final class DemoVeriYukleyici {
+    // Sadece static metotlar çağrılacağı için dışarıdan nesne üretilmesini engelliyoruz
     private DemoVeriYukleyici() {
     }
 
+    // Tüm demo kullanıcı, masa, ürün ve duyuru verilerini tek seferde depoların içine basar
     public static void yukle(KullaniciServisi kullaniciServisi,
                              MasaServisi masaServisi,
                              SiparisServisi siparisServisi,
@@ -38,12 +41,14 @@ public final class DemoVeriYukleyici {
         duyurulariYukle(duyuruDepo);
     }
 
+    // Masaları ayrı bir metotta tuttuk ki kullanıcı verisi olsa bile masa dosyası boşsa sadece bunu çağırabilelim
     public static void masalariYukle(MasaServisi masaServisi) {
         masaServisi.kaydet(new VipPC("M-1", 1, 65.0, "RTX 4070", 240, true));
         masaServisi.kaydet(new StandartPC("M-2", 2, 48.0, "RTX 4060", 165));
         masaServisi.kaydet(new StandartPC("M-3", 3, 40.0, "RTX 3060", 144));
     }
 
+    // Duyuru deposu boş kalırsa varsayılan hoş geldin kampanyasını ekler
     public static void duyurulariYukle(DuyuruDepo duyuruDepo) {
         duyuruDepo.kaydet(new Duyuru(
                 "D-1",

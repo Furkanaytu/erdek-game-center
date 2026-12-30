@@ -9,11 +9,12 @@ import java.io.PrintWriter;
 import java.net.Socket;
 import java.util.Optional;
 
+// Sunucuya bağlanan her istemci için ayrı bir thread'de çalışan sınıf
 public class IstemciBaglantisi implements Runnable {
     private final Socket soket;
     private final OyunSunucusu sunucu;
     private PrintWriter cikis;
-    private String kullaniciAdi = "MISAFIR";
+    private String kullaniciAdi = "MISAFIR"; // Giriş yapılana kadar varsayılan isim
     private Rol rol;
     private boolean girisYapildi;
 
@@ -48,6 +49,7 @@ public class IstemciBaglantisi implements Runnable {
         this.girisYapildi = girisYapildi;
     }
 
+    // Paketi string formatına çevirip bu istemciye yollar
     public void mesajGonder(MesajPaketi paket) {
         if (cikis != null) {
             cikis.println(MesajSerilestirici.kodla(paket));
@@ -63,10 +65,12 @@ public class IstemciBaglantisi implements Runnable {
             this.cikis = yazici;
             sunucu.istemciEklendi(this);
 
+            // İstemciden gelen satırları bağlantı kopana kadar dinler
             String satir;
             while ((satir = giris.readLine()) != null) {
                 Optional<MesajPaketi> paketOpt = MesajSerilestirici.coz(satir);
                 if (paketOpt.isEmpty()) {
+                    // Format bozuksa istemciye hata dönüp döngüye devam ediyoruz
                     mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kullaniciAdi, "Gecersiz paket formati"));
                     continue;
                 }
@@ -77,6 +81,7 @@ public class IstemciBaglantisi implements Runnable {
         } catch (IOException e) {
             System.out.println("Baglanti koptu (" + kullaniciAdi + "): " + e.getMessage());
         } finally {
+            // Hata olsa da olmasa da istemciyi listeden çıkarıp soketi kapatıyoruz
             sunucu.istemciCikarildi(this);
             kapat();
         }

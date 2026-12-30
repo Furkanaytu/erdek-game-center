@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+// Oyun lobilerinin oluşturulması, listelenmesi ve giriş-çıkış kontrollerini yapan servis
 public class LobiServisi {
     private final LobiDepo lobiDepo;
 
@@ -38,6 +39,7 @@ public class LobiServisi {
         return lobiDepo.tumunuGetir();
     }
 
+    // Lobi durumunu ve kapasiteyi kontrol edip oyuncuyu odaya ekler, sonucu MesajPaketi olarak döner
     public MesajPaketi lobiyeKatil(String kullaniciId, String lobiId) {
         String oyuncu = (kullaniciId == null || kullaniciId.isBlank()) ? "MISAFIR" : kullaniciId.trim();
         Optional<Lobi> lobiOpt = lobiBul(lobiId);
@@ -53,6 +55,7 @@ public class LobiServisi {
             return new MesajPaketi(KomutTipi.HATA, "SUNUCU", oyuncu, "Lobi kapalı.");
         }
 
+        // Kapasite ve tekrar katılım kontrolü Lobi modelinin içinde yapılıyor
         boolean katildi = lobi.oyuncuKatil(oyuncu);
         if (!katildi) {
             return new MesajPaketi(KomutTipi.HATA, "SUNUCU", oyuncu, "Lobi dolu veya katılıma uygun değil.");
@@ -62,6 +65,7 @@ public class LobiServisi {
                 oyuncu + " lobiye katildi (" + lobi.getOyuncular().size() + "/" + lobi.getMaxOyuncu() + ")");
     }
 
+    // Oyuncuyu lobiden çıkarır. Eğer o lobide değilse hata paketi döner
     public MesajPaketi lobidenAyril(String kullaniciId, String lobiId) {
         String oyuncu = (kullaniciId == null || kullaniciId.isBlank()) ? "MISAFIR" : kullaniciId.trim();
         Optional<Lobi> lobiOpt = lobiBul(lobiId);

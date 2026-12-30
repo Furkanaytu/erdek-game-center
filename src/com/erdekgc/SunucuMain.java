@@ -7,11 +7,13 @@ import com.erdekgc.service.*;
 import java.io.IOException;
 import java.nio.file.Path;
 
+// Tüm depoları, servisleri ve TCP sunucusunu ayağa kaldıran başlangıç sınıfı
 public class SunucuMain {
     public static void main(String[] args) {
         int port = 5555;
 
         // --- DEPOLAR (REPOSITORY) ---
+        // Verilerin bellekte tutulacağı depo nesnelerini oluşturuyoruz
         KullaniciDepo kullaniciDepo = new KullaniciDepo();
         BilgisayarDepo bilgisayarDepo = new BilgisayarDepo();
         UrunDepo urunDepo = new UrunDepo();
@@ -22,6 +24,7 @@ public class SunucuMain {
         DuyuruDepo duyuruDepo = new DuyuruDepo();
 
         // --- SERVISLER (SERVICE) ---
+        // İş kurallarını çalıştıran servislere ilgili depoları bağlıyoruz
         KullaniciServisi kullaniciServisi = new KullaniciServisi(kullaniciDepo);
         MasaServisi masaServisi = new MasaServisi(bilgisayarDepo, kullaniciDepo);
         SiparisServisi siparisServisi = new SiparisServisi(urunDepo, kullaniciDepo, siparisDepo);
@@ -30,6 +33,7 @@ public class SunucuMain {
         TurnuvaServisi turnuvaServisi = new TurnuvaServisi(turnuvaDepo);
 
         // --- KALICILIK & VERI YUKLEME ---
+        // Varsa data/ klasöründeki JSON dosyalarından önceki kayıtları geri yüklüyoruz
         VeriKalicilikServisi kalicilikServisi = new VeriKalicilikServisi(
                 Path.of("data"), kullaniciDepo, bilgisayarDepo, urunDepo, siparisDepo, turnuvaDepo, duyuruDepo);
         try {
@@ -39,10 +43,12 @@ public class SunucuMain {
             System.out.println("Veri yukleme uyarisi: " + e.getMessage());
         }
 
+        // Kullanıcı deposu tamamen boşsa ilk çalıştırma kabul edip tüm demo verileri yüklüyoruz
         if (kullaniciDepo.tumunuGetir().isEmpty()) {
             System.out.println("Ilk calistirma: demo veriler yukleniyor...");
             DemoVeriYukleyici.yukle(kullaniciServisi, masaServisi, siparisServisi, duyuruDepo);
         } else {
+            // Kullanıcılar yüklendiyse ama masa veya duyuru dosyası eksikse sadece boş olanları tamamlıyoruz
             if (bilgisayarDepo.tumunuGetir().isEmpty()) {
                 System.out.println("Masa verisi bulunamadi, demo masalar yukleniyor...");
                 DemoVeriYukleyici.masalariYukle(masaServisi);
@@ -60,6 +66,7 @@ public class SunucuMain {
         sunucu.setDuyuruDepo(duyuruDepo);
 
         // --- KAPANIS & KAYDETME KANCASI ---
+        // Program normal kapanırken veriler kaybolmasın diye son durumu JSON dosyalarına yazıyoruz
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             System.out.println("\nSunucu kapatiliyor, veriler kaydediliyor...");
             try {

@@ -8,12 +8,16 @@ import java.net.Socket;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+// ---- BU SINIFI YAPAY ZEKA DESTEGI KULLANARAK YAZDIK. ----
+
+// Sunucuya TCP ile bağlanıp mesaj gönderme ve gelen paketleri dinleme işini yapan istemci sınıfı
 public class OyunIstemcisi {
     private final String host;
     private final int port;
     private Socket soket;
     private PrintWriter cikis;
     private Consumer<MesajPaketi> paketDinleyici;
+    // Dinleyici thread ve ana thread aynı değeri anlık görsün diye volatile kullandık
     private volatile boolean bagli;
     private String kullaniciAdi = "MISAFIR";
 
@@ -28,6 +32,7 @@ public class OyunIstemcisi {
         return kullaniciAdi;
     }
 
+    // Paket geldiğinde UI/menü tarafına haber verecek callback'i ayarlar
     public void setPaketDinleyici(Consumer<MesajPaketi> paketDinleyici) {
         this.paketDinleyici = paketDinleyici;
     }
@@ -36,16 +41,18 @@ public class OyunIstemcisi {
         return bagli && soket != null && !soket.isClosed();
     }
 
+    // Sunucuya bağlanıp gelen mesajlar için arka planda ayrı bir dinleyici thread başlatır
     public void baglan() throws IOException {
         this.soket = new Socket(host, port);
         this.cikis = new PrintWriter(soket.getOutputStream(), true);
         this.bagli = true;
 
         Thread dinleyiciThread = new Thread(this::gelenleriDinle);
-        dinleyiciThread.setDaemon(true);
+        dinleyiciThread.setDaemon(true); // Ana program kapanınca bu thread de otomatik kapansın
         dinleyiciThread.start();
     }
 
+    // Sunucudan gelen satırları sürekli okuyup pakete çevirir ve dinleyiciye iletir
     private void gelenleriDinle() {
         try (BufferedReader giris = new BufferedReader(new InputStreamReader(soket.getInputStream()))) {
             String satir;
@@ -64,6 +71,7 @@ public class OyunIstemcisi {
         }
     }
 
+    // Paketi string'e çevirip sunucuya yollar
     public void gonder(MesajPaketi paket) {
         if (!isBagli() || cikis == null || paket == null) {
             return;
@@ -97,6 +105,7 @@ public class OyunIstemcisi {
     }
 
     public void kayitOl(String kullaniciAdi, String sifre, double baslangicBakiye, String adSoyad, String telNo) {
+        // Birden fazla bilgiyi tek satırda taşımak için ';' ile birleştiriyoruz
         String icerik = sifre + ";" + baslangicBakiye + ";"
                 + (adSoyad == null ? "" : adSoyad.trim()) + ";"
                 + (telNo == null ? "" : telNo.trim());

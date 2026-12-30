@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+// Kullanıcı kayıt, giriş doğrulama ve bakiye yükleme iş kurallarını yöneten servis
 public class KullaniciServisi {
     private final KullaniciDepo kullaniciDepo;
 
@@ -16,11 +17,13 @@ public class KullaniciServisi {
         this.kullaniciDepo = Objects.requireNonNull(kullaniciDepo, "KullaniciDepo null olamaz.");
     }
 
+    // Aynı anda iki kayıt gelirse kullanıcı adı çakışmasın diye synchronized
     public synchronized Uye kayitOl(String kullaniciAdi, String sifre, UyelikTipi tip) {
         if (kullaniciAdi == null || kullaniciAdi.isBlank() || sifre == null || sifre.isBlank()) {
             throw new IllegalArgumentException("Kullanici adi ve sifre bos olamaz.");
         }
         String temizAd = kullaniciAdi.trim();
+        // Büyük/küçük harf farkı olmadan aynı isim var mı diye bakıyoruz
         boolean varMi = kullaniciDepo.tumunuGetir().stream()
                 .anyMatch(k -> k.getKullaniciAdi().equalsIgnoreCase(temizAd));
         if (varMi) {
@@ -44,6 +47,7 @@ public class KullaniciServisi {
         return kullaniciDepo.tumunuGetir();
     }
 
+    // Kullanıcıyı bulursa şifreyi doğrular, bulamazsa false döner
     public boolean girisDogrula(String kullaniciAdi, String sifre) {
         return kullaniciDepo.kullaniciAdinaGoreBul(kullaniciAdi)
                 .map(k -> k.sifreDogrula(sifre))
@@ -59,6 +63,7 @@ public class KullaniciServisi {
         return yeniUye;
     }
 
+    // Aynı anda bakiye güncellenirse tutar kaybı olmasın diye kilitliyoruz
     public synchronized Uye bakiyeYukle(String kullaniciAdi, double tutar) {
         if (tutar <= 0) {
             throw new IllegalArgumentException("Yuklenecek tutar 0'dan buyuk olmali.");
@@ -67,6 +72,7 @@ public class KullaniciServisi {
                 .filter(u -> u.getKullaniciAdi().equalsIgnoreCase(kullaniciAdi))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Kullanici bulunamadi: " + kullaniciAdi));
+        // Bakiye alanı sadece Uye sınıfında olduğu için tip kontrolü yapıyoruz
         if (!(k instanceof Uye uye)) {
             throw new IllegalArgumentException("Sadece UYE hesaplarina bakiye yuklenebilir.");
         }

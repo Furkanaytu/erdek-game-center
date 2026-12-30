@@ -13,9 +13,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+// Bilgisayar masalarının açılış-kapanış, aktif kullanıcı takibi ve ücret tahsilatını yöneten servis
 public class MasaServisi {
     private final BilgisayarDepo bilgisayarDepo;
     private final KullaniciDepo kullaniciDepo;
+    // Birden fazla istemci aynı anda masa açıp kapatabileceğinden thread-safe Map kullandık
     private final Map<Integer, String> aktifMasaKullanicilari = new ConcurrentHashMap<>();
     private double toplamMasaGeliri = 0.0;
     private int kapananMasaSayisi = 0;
@@ -49,6 +51,7 @@ public class MasaServisi {
         return kapananMasaSayisi;
     }
 
+    // Masa boşsa durumunu DOLU yapıp oturan kullanıcıyı aktif haritaya kaydeder
     public String masaAc(int masaNo, String kullaniciAdi) {
         Bilgisayar masa = bilgisayarDepo.masaNoIleBul(masaNo)
                 .orElseThrow(() -> new IllegalArgumentException("Masa bulunamadi: #" + masaNo));
@@ -60,6 +63,7 @@ public class MasaServisi {
         return "Masa #" + masaNo + " " + kullaniciAdi + " icin acildi.";
     }
 
+    // Çifte tahsilat veya bakiye çakışması olmasın diye synchronized
     public synchronized String masaKapatVeTahsilEt(int masaNo, int dakika) {
         if (dakika <= 0) {
             throw new IllegalArgumentException("Kullanim suresi en az 1 dakika olmalidir.");
@@ -73,6 +77,7 @@ public class MasaServisi {
             throw new IllegalStateException("Masa #" + masaNo + " su an acik degil.");
         }
 
+        // Dakikaya göre ham ücreti hesaplayıp üye ise indirimli tutarı düşüyoruz
         double hamTutar = masa.ucretHesapla(dakika);
         double odenecekTutar = hamTutar;
 
@@ -84,6 +89,7 @@ public class MasaServisi {
             uye.bakiyeDus(odenecekTutar);
         }
 
+        // Ödeme onayı başarısız olursa düşülen bakiyeyi geri iade ediyoruz (rollback mantığı)
         if (!masa.odemeAl(odenecekTutar)) {
             if (kullanici instanceof Uye uye) {
                 uye.bakiyeYukle(odenecekTutar);
@@ -91,6 +97,7 @@ public class MasaServisi {
             throw new IllegalStateException("Masa #" + masaNo + " icin odeme onaylanamadi.");
         }
 
+        // Masa kapatıldıktan sonra tekrar boş duruma çekip rapor sayaçlarını güncelliyoruz
         aktifMasaKullanicilari.remove(masaNo);
         masa.setDurum(com.erdekgc.model.enums.MasaDurumu.BOS);
         toplamMasaGeliri += odenecekTutar;

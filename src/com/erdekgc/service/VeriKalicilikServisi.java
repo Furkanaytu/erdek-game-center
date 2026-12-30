@@ -25,7 +25,11 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+// ---- BU SINIFI YAPAY ZEKA DESTEGI KULLANARAK YAZDIK. ----
+
+// Harici kütüphane kullanmadan 6 depodaki verileri JSON dosyalarına yazıp okuyan sınıf
 public class VeriKalicilikServisi {
+    // Basit JSON nesnelerini, alan-değer çiftlerini ve dizi elemanlarını ayıklayan regex kalıpları
     private static final Pattern NESNE_PATTERN = Pattern.compile("\\{([^}]*)\\}");
     private static final Pattern ALAN_PATTERN = Pattern.compile("\"([^\"]+)\"\\s*:\\s*(\"((?:\\\\.|[^\"\\\\])*)\"|\\[([^\\]]*)\\]|[^,\\r\\n]+)");
     private static final Pattern STRING_PATTERN = Pattern.compile("\"((?:\\\\.|[^\"\\\\])*)\"");
@@ -64,6 +68,7 @@ public class VeriKalicilikServisi {
         this(veriKlasoru, kullaniciDepo, bilgisayarDepo, urunDepo, siparisDepo, turnuvaDepo, new DuyuruDepo());
     }
 
+    // Tüm depoları sırayla JSON dosyalarına yazar; aynı anda iki yazma çakışmasın diye synchronized
     public synchronized void kaydetHepsi() throws IOException {
         Files.createDirectories(veriKlasoru);
         kullanicilariKaydet();
@@ -74,6 +79,7 @@ public class VeriKalicilikServisi {
         duyurulariKaydet();
     }
 
+    // Veri klasörü varsa tüm JSON dosyalarını okuyup bellekteki depoları doldurur
     public synchronized void yukleHepsi() throws IOException {
         if (!Files.exists(veriKlasoru)) {
             return;
@@ -86,6 +92,7 @@ public class VeriKalicilikServisi {
         duyurulariYukle();
     }
 
+    // Admin ve Uye alt sınıflarının kendi alanlarını da koruyarak kullanicilar.json dosyasına yazar
     private void kullanicilariKaydet() throws IOException {
         Path dosya = veriKlasoru.resolve("kullanicilar.json");
         List<Kullanici> liste = kullaniciDepo.tumunuGetir();
@@ -119,6 +126,7 @@ public class VeriKalicilikServisi {
         Files.writeString(dosya, sb.toString(), StandardCharsets.UTF_8);
     }
 
+    // kullanicilar.json dosyasını okuyup rol alanına göre Admin veya Uye nesnesi oluşturur
     private void kullanicilariYukle() throws IOException {
         Path dosya = veriKlasoru.resolve("kullanicilar.json");
         if (!Files.exists(dosya)) {
@@ -159,6 +167,7 @@ public class VeriKalicilikServisi {
         }
     }
 
+    // VipPC ve StandartPC ayrımını "tip" alanıyla koruyarak bilgisayarlar.json'a yazar
     private void bilgisayarlariKaydet() throws IOException {
         Path dosya = veriKlasoru.resolve("bilgisayarlar.json");
         List<Bilgisayar> liste = bilgisayarDepo.tumunuGetir();
@@ -229,6 +238,7 @@ public class VeriKalicilikServisi {
         }
     }
 
+    // Yiyecek ve Icecek alt türlerinin özel alanlarıyla (sicakServis / hacimMl) kaydeder
     private void urunleriKaydet() throws IOException {
         Path dosya = veriKlasoru.resolve("urunler.json");
         List<Urun> liste = urunDepo.tumunuGetir();
@@ -390,6 +400,7 @@ public class VeriKalicilikServisi {
                     id, ad, oyunAdi,
                     Integer.parseInt(maxStr.trim()),
                     Double.parseDouble(odulStr.trim()));
+            // Katılımcı listesi JSON dizisi olarak geldiği için string regex'i ile tek tek çıkarıyoruz
             if (katilimciHam != null && !katilimciHam.isBlank()) {
                 Matcher m = STRING_PATTERN.matcher(katilimciHam);
                 while (m.find()) {
@@ -446,6 +457,7 @@ public class VeriKalicilikServisi {
         }
     }
 
+    // JSON dizisi içindeki her { ... } bloğunu anahtar-değer Map'ine çevirir
     private List<Map<String,String>> jsonNesneleriniCoz(String json) {
         List<Map<String,String>> sonuc = new ArrayList<>();
         Matcher nesneMatcher = NESNE_PATTERN.matcher(json);
@@ -456,6 +468,7 @@ public class VeriKalicilikServisi {
             while (alanMatcher.find()) {
                 String anahtar = alanMatcher.group(1);
                 String deger;
+                // Grup 3 string değer, Grup 4 dizi içeriği, diğerleri sayı/boolean
                 if (alanMatcher.group(3) != null) {
                     deger = jsonUnescape(alanMatcher.group(3));
                 } else if (alanMatcher.group(4) != null) {
@@ -484,6 +497,7 @@ public class VeriKalicilikServisi {
         return sb.toString();
     }
 
+    // Özel karakterlerin JSON yapısını bozmaması için kaçış karakteri ekler
     private String jsonEscape(String s) {
         if (s == null) {
             return "";
@@ -495,6 +509,7 @@ public class VeriKalicilikServisi {
                 .replace("\t", "\\t");
     }
 
+    // Dosyadan okurken kaçış karakterlerini tekrar normal haline çevirir
     private String jsonUnescape(String s) {
         if (s == null) {
             return "";

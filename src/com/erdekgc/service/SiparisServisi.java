@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+// Kafe ürünleri, stok yönetimi ve sipariş oluşturma/durum güncelleme işlemlerini yöneten servis
 public class SiparisServisi {
     private final UrunDepo urunDepo;
     private final KullaniciDepo kullaniciDepo;
@@ -62,6 +63,7 @@ public class SiparisServisi {
         return urunDepo.stoktaOlanlariGetir();
     }
 
+    // Aynı anda stok değiştirilirse tutarsızlık olmasın diye kilitliyoruz
     public synchronized Urun stokGuncelle(String urunId, int yeniStok) {
         if (urunId == null || urunId.isBlank()) {
             throw new IllegalArgumentException("Urun ID bos olamaz.");
@@ -75,6 +77,7 @@ public class SiparisServisi {
         return urun;
     }
 
+    // Stok ve bakiye aynı anda düşülüp sipariş kaydı açılıyor; çakışma olmasın diye synchronized
     public synchronized String siparisVer(String kullaniciAdi, String urunId, int adet) {
         if (kullaniciAdi == null || kullaniciAdi.isBlank()) {
             throw new IllegalArgumentException("Kullanici adi bos olamaz.");
@@ -105,6 +108,7 @@ public class SiparisServisi {
             uye.bakiyeDus(odenecekTutar);
         }
 
+        // Ürün ödeme onayı vermezse kullanıcının bakiyesini geri yüklüyoruz
         if (!urun.odemeAl(odenecekTutar)) {
             if (kullanici instanceof Uye uye) {
                 uye.bakiyeYukle(odenecekTutar);
@@ -114,6 +118,7 @@ public class SiparisServisi {
 
         urun.setStokAdedi(urun.getStokAdedi() - adet);
 
+        // Sipariş deposu varsa kısa bir UUID ile yeni sipariş kaydını ekliyoruz
         if (siparisDepo != null) {
             String siparisId = "S-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
             Siparis siparis = new Siparis(

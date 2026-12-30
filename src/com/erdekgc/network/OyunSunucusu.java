@@ -15,8 +15,12 @@ import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
+// ---- BU SINIFI YAPAY ZEKA DESTEGI KULLANARAK YAZDIK. ----
+
+// Tüm istemcilerin bağlandığı merkezi TCP sunucu sınıfı
 public class OyunSunucusu {
     private final int port;
+    // Birden fazla thread aynı anda ekleme/silme yapacağı için thread-safe liste kullandık
     private final List<IstemciBaglantisi> bagliIstemciler = new CopyOnWriteArrayList<>();
     private final SohbetServisi sohbetServisi;
     private final LobiServisi lobiServisi;
@@ -25,11 +29,12 @@ public class OyunSunucusu {
     private final SiparisServisi siparisServisi;
     private TurnuvaServisi turnuvaServisi;
     private DuyuruDepo duyuruDepo;
-    private volatile boolean calisiyor;
+    private volatile boolean calisiyor; // Durdurma sinyali tüm thread'lerce hemen görülsün diye
     private ServerSocket serverSocket;
 
     // --- KURULUM (CONSTRUCTORS) ---
 
+    // Sadece port verilince varsayılan depolarla hızlıca ayağa kalkmak için
     public OyunSunucusu(int port) {
         this(port, new SohbetOdasiDepo(), new LobiDepo());
     }
@@ -42,6 +47,7 @@ public class OyunSunucusu {
         this(port, sohbetServisi, lobiServisi, null, null, null);
     }
 
+    // Tüm servislerin dışarıdan verildiği asıl constructor
     public OyunSunucusu(int port,
                         SohbetServisi sohbetServisi,
                         LobiServisi lobiServisi,
@@ -92,6 +98,7 @@ public class OyunSunucusu {
 
     // --- SUNUCU YASAM DONGUSU & BAGLANTI YONETIMI ---
 
+    // Belirlenen portta ServerSocket açıp gelen her istemciyi ayrı thread'e atar
     public void baslat() throws IOException {
         serverSocket = new ServerSocket(port);
         calisiyor = true;
@@ -99,10 +106,11 @@ public class OyunSunucusu {
 
         while (calisiyor) {
             try {
+                // Yeni bir istemci bağlanana kadar burada bekler
                 Socket istemciSoketi = serverSocket.accept();
                 IstemciBaglantisi baglanti = new IstemciBaglantisi(istemciSoketi, this);
                 Thread thread = new Thread(baglanti);
-                thread.setDaemon(true);
+                thread.setDaemon(true); // Sunucu kapanınca arkada asılı kalmasın
                 thread.start();
             } catch (IOException e) {
                 if (calisiyor) {
@@ -126,6 +134,7 @@ public class OyunSunucusu {
         bagliIstemciler.add(baglanti);
     }
 
+    // İstemci çıktığında listeden siler ve eğer bir lobideyse otomatik çıkarıp odaya haber verir
     void istemciCikarildi(IstemciBaglantisi baglanti) {
         bagliIstemciler.remove(baglanti);
         String kullanici = baglanti.getKullaniciAdi();
@@ -133,6 +142,7 @@ public class OyunSunucusu {
             return;
         }
         String aranan = kullanici.trim();
+        // Kullanıcının üye olduğu lobi varsa orada hayalet gibi kalmasın diye hepsini tarıyoruz
         for (Lobi lobi : lobiServisi.tumLobileriListele()) {
             Optional<String> lobidekiEslesme = lobi.getOyuncular().stream()
                     .filter(oyuncu -> oyuncu != null && oyuncu.equalsIgnoreCase(aranan))
@@ -146,18 +156,21 @@ public class OyunSunucusu {
         }
     }
 
+    // Paketi o an bağlı olan tüm istemcilere gönderir (genel sohbet vb.)
     public void herkeseYayinla(MesajPaketi paket) {
         for (IstemciBaglantisi istemci : bagliIstemciler) {
             istemci.mesajGonder(paket);
         }
     }
 
+    // Paketi sadece belirtilen lobideki çevrimiçi oyunculara yollar
     public void lobiyeYayinla(String lobiId, MesajPaketi paket) {
         Optional<Lobi> lobiOpt = lobiServisi.lobiBul(lobiId);
         if (lobiOpt.isEmpty()) {
             return;
         }
         Set<String> uyeler = lobiOpt.get().getOyuncular();
+        // Bağlı istemcileri gezip sadece lobide adı geçenlere mesajı atıyoruz
         for (IstemciBaglantisi istemci : bagliIstemciler) {
             String bagliKullanici = istemci.getKullaniciAdi();
             if (bagliKullanici != null && uyeler.stream().anyMatch(u -> u.equalsIgnoreCase(bagliKullanici.trim()))) {
@@ -168,6 +181,7 @@ public class OyunSunucusu {
 
     // --- PAKET YONLENDIRME (ROUTER) ---
 
+    // İstemciden gelen paketin komut tipine göre ilgili metoda yönlendirme yapar
     public void paketAlindi(IstemciBaglantisi kaynak, MesajPaketi paket) {
         switch (paket.getKomut()) {
             // GIRIS & KAYIT
@@ -227,6 +241,7 @@ public class OyunSunucusu {
         String kullaniciAdi = paket.getGonderen() == null ? "" : paket.getGonderen().trim();
         String sifre = paket.getIcerik() == null ? "" : paket.getIcerik().trim();
 
+        // Kullanıcı servisi bağlı değilse (örneğin sadece sohbet testi yapılıyorsa) direkt kabul et
         if (kullaniciServisi == null) {
             kaynak.setKullaniciAdi(kullaniciAdi);
             kaynak.setGirisYapildi(true);
@@ -240,6 +255,7 @@ public class OyunSunucusu {
             return;
         }
 
+        // Giriş başarılıysa rol bilgisini ve kullanıcı adını bağlantıya kaydediyoruz
         kullaniciServisi.adaGoreBul(kullaniciAdi).ifPresent(k -> {
             kaynak.setKullaniciAdi(k.getKullaniciAdi());
             kaynak.setRol(k.getRol());
@@ -253,11 +269,12 @@ public class OyunSunucusu {
                 "Giris basarili (" + kaynak.getRol() + ")"));
     }
 
-    // Format: hedef = kullaniciAdi, icerik = "sifre;bakiye;adSoyad;telNo"
+    // Yeni üye kaydını işler. Format: hedef = kullaniciAdi, icerik = "sifre;bakiye;adSoyad;telNo"
     private void kayitOlIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
         if (kullaniciServisi == null) {
             return;
         }
+        // Giriş yapılmışsa yeni kayıt ekleme yetkisini sadece admine veriyoruz
         if (kaynak.getRol() != null && kaynak.getRol() != Rol.ADMIN) {
             kaynak.mesajGonder(new MesajPaketi(
                     KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(),
@@ -267,6 +284,7 @@ public class OyunSunucusu {
 
         String yeniKullaniciAdi = paket.getHedef() == null ? "" : paket.getHedef().trim();
         String icerik = paket.getIcerik() == null ? "" : paket.getIcerik().trim();
+        // -1 veriyoruz ki sondaki boş alanlar split sırasında kaybolmasın
         String[] parcalar = icerik.split(";", -1);
 
         if (yeniKullaniciAdi.isEmpty() || parcalar.length < 2) {
@@ -282,6 +300,7 @@ public class OyunSunucusu {
             String adSoyad = parcalar.length >= 3 ? parcalar[2].trim() : "";
             String telNo = parcalar.length >= 4 ? parcalar[3].trim() : "";
 
+            // Çakışmaması için milisaniye bazlı basit bir ID üretiyoruz
             String id = "K-" + System.currentTimeMillis();
             Uye yeniUye = new Uye(id, yeniKullaniciAdi, sifre, UyelikTipi.ECO, bakiye);
             yeniUye.setAdSoyad(adSoyad);
@@ -319,6 +338,7 @@ public class OyunSunucusu {
             return;
         }
 
+        // Konsola tek satırda düzgün basılabilsin diye lobileri " ; " ile birleştiriyoruz
         String ozet = acikLobiler.stream()
                 .map(l -> "[" + l.getId() + "] " + l.toString() + " - Kurucu: " + l.getKurucuId())
                 .collect(Collectors.joining(" ; "));
@@ -327,6 +347,7 @@ public class OyunSunucusu {
                 KomutTipi.LOBI_LISTELE, "SUNUCU", alici, ozet));
     }
 
+    // Yeni lobi açma isteğini doğrular (boş ID, aynı ID, kapasite sayısı) ve lobiyi oluşturur
     private void lobiOlusturIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
         if (!girisKontrol(kaynak)) {
             return;
@@ -382,6 +403,7 @@ public class OyunSunucusu {
         }
         String lobiId = paket.getHedef() == null ? "" : paket.getHedef().trim();
         MesajPaketi yanit = lobiServisi.lobiyeKatil(kaynak.getKullaniciAdi(), lobiId);
+        // Başarılıysa lobideki herkese haber ver, değilse sadece isteği atana hata dön
         if (yanit.getKomut() == KomutTipi.BASARILI) {
             lobiyeYayinla(lobiId, yanit);
         } else {
@@ -389,7 +411,7 @@ public class OyunSunucusu {
         }
     }
 
-    // hedef = davet edilen kullaniciAdi, icerik = lobiId
+    // Çevrimiçi olan bir oyuncuya lobi daveti yollar. hedef = kullaniciAdi, icerik = lobiId
     private void lobiDavetGonderIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
         if (!girisKontrol(kaynak)) {
             return;
@@ -410,6 +432,7 @@ public class OyunSunucusu {
             return;
         }
 
+        // Bağlı istemciler arasından davet edilecek kişiyi buluyoruz
         IstemciBaglantisi hedefIstemci = null;
         for (IstemciBaglantisi b : bagliIstemciler) {
             if (b.getKullaniciAdi() != null
@@ -425,6 +448,7 @@ public class OyunSunucusu {
             return;
         }
 
+        // Daveti doğrudan hedef kullanıcının soketine itiyoruz
         hedefIstemci.mesajGonder(new MesajPaketi(
                 KomutTipi.LOBI_DAVET_GONDER,
                 kaynak.getKullaniciAdi(),
@@ -450,6 +474,7 @@ public class OyunSunucusu {
         }
     }
 
+    // Mesajı genel sohbetse herkese, lobi mesajıysa sadece o lobidekilere dağıtır
     private void sohbetIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
         if (!girisKontrol(kaynak)) {
             return;
@@ -459,6 +484,7 @@ public class OyunSunucusu {
                 ? SohbetServisi.VARSAYILAN_GENEL_ODA_ID
                 : paket.getHedef().trim();
 
+        // Lobi dışındaki birinin o lobiye mesaj atmasını engelliyoruz
         if (!SohbetServisi.VARSAYILAN_GENEL_ODA_ID.equalsIgnoreCase(hedefOda)) {
             Optional<Lobi> lobiOpt = lobiServisi.lobiBul(hedefOda);
             boolean lobideMi = lobiOpt.isPresent() && lobiOpt.get().getOyuncular().stream()
@@ -480,6 +506,7 @@ public class OyunSunucusu {
         } else if (SohbetServisi.VARSAYILAN_GENEL_ODA_ID.equalsIgnoreCase(hedefSonuc)) {
             herkeseYayinla(sonuc);
         } else {
+            // Sohbet servisi oda adını "sohbet-<lobiId>" diye döndürebildiği için prefix'i temizliyoruz
             String yayinLobiId = hedefSonuc.startsWith("sohbet-")
                     ? hedefSonuc.substring("sohbet-".length())
                     : hedefSonuc;
@@ -525,6 +552,7 @@ public class OyunSunucusu {
         }
     }
 
+    // Format: hedef = "masaNo:dakika". Masayı kapatıp ücreti üye bakiyesinden düşürür
     private void masaKapatIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
         if (!girisKontrol(kaynak)) {
             return;
@@ -548,7 +576,7 @@ public class OyunSunucusu {
         }
     }
 
-    // Admin Only -> hedef = masaNo, icerik = "VIP/ECO;saatlikUcret;ekranKarti;monitorHz;ozelOda(true/false)"
+    // Admin yeni VIP veya Standart masa ekler. Format: icerik = "VIP/ECO;saatlikUcret;ekranKarti;monitorHz;ozelOda"
     private void masaEkleIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
         if (!girisKontrol(kaynak) || masaServisi == null) {
             return;
@@ -580,6 +608,7 @@ public class OyunSunucusu {
             boolean ozelOda = parcalar.length >= 5 && Boolean.parseBoolean(parcalar[4].trim());
 
             String id = "M-" + masaNo;
+            // Seçilen tipe göre VipPC veya StandartPC nesnesi üretiyoruz
             Bilgisayar yeniMasa;
             if ("VIP".equals(tip)) {
                 yeniMasa = new VipPC(id, masaNo, saatlikUcret, ekranKarti, monitorHz, ozelOda);
@@ -660,6 +689,7 @@ public class OyunSunucusu {
             return;
         }
         kullaniciServisi.adaGoreBul(kaynak.getKullaniciAdi()).ifPresentOrElse(k -> {
+            // Bakiye sadece Uye sınıfında tutulduğu için instanceof ile kontrol ediyoruz
             if (k instanceof Uye uye) {
                 kaynak.mesajGonder(new MesajPaketi(KomutTipi.BASARILI, "SUNUCU", kaynak.getKullaniciAdi(),
                         String.format("Mevcut bakiye (%s): %.2f TL", uye.getUyelikTipi(), uye.getBakiye())));
@@ -692,7 +722,7 @@ public class OyunSunucusu {
         }
     }
 
-    // Format: icerik = "adSoyad;telNo"
+    // Üyenin ad-soyad ve telefon bilgisini günceller. Format: icerik = "adSoyad;telNo"
     private void profilGuncelleIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
         if (!girisKontrol(kaynak) || kullaniciServisi == null) {
             return;
@@ -727,7 +757,7 @@ public class OyunSunucusu {
         }
     }
 
-    // Format: icerik = "ECO" / "GOLD" / "VIP"
+    // Üyelik paketini ECO / GOLD / VIP olarak değiştirir
     private void uyelikGuncelleIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
         if (!girisKontrol(kaynak) || kullaniciServisi == null) {
             return;
@@ -788,7 +818,7 @@ public class OyunSunucusu {
         }
     }
 
-    // Tum uyeleri turnuva puanina gore buyukten kucuge siralar
+    // Tüm üyeleri turnuva puanına göre büyükten küçüğe sıralayıp liderlik tablosu olarak döner
     private void rankListeleIsle(IstemciBaglantisi kaynak) {
         if (!girisKontrol(kaynak) || kullaniciServisi == null) {
             return;
@@ -806,6 +836,7 @@ public class OyunSunucusu {
             return;
         }
 
+        // Konsolda #1, #2 şeklinde okunaklı görünmesi için metni kendimiz birleştiriyoruz
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < sirali.size(); i++) {
             Uye u = sirali.get(i);
@@ -821,7 +852,7 @@ public class OyunSunucusu {
                 KomutTipi.RANK_LISTELE, "SUNUCU", kaynak.getKullaniciAdi(), sb.toString()));
     }
 
-    // Herkes gorebilir
+    // Aktif duyuru ve kampanyaları listeler (giriş yapan herkes görebilir)
     private void duyuruListeleIsle(IstemciBaglantisi kaynak) {
         if (!girisKontrol(kaynak)) {
             return;
@@ -950,7 +981,7 @@ public class OyunSunucusu {
         }
     }
 
-    // Admin Only -> hedef = kullaniciAdi, icerik = eklenecekPuan (orn. 25 veya -10)
+    // Admin Only -> üyenin turnuva puanını artırır veya düşürür. hedef = kullaniciAdi, icerik = puan
     private void rankPuanGuncelleIsle(IstemciBaglantisi kaynak, MesajPaketi paket) {
         if (!girisKontrol(kaynak) || kullaniciServisi == null) {
             return;
@@ -1066,6 +1097,7 @@ public class OyunSunucusu {
         }
     }
 
+    // Sipariş cirosu, masa geliri, en çok satan ürün ve turnuva özetini hesaplayıp tek raporda döner
     private void raporGorIsle(IstemciBaglantisi kaynak) {
         if (!girisKontrol(kaynak)) {
             return;
@@ -1082,6 +1114,7 @@ public class OyunSunucusu {
         int iptalSiparis = 0;
         String enCokSatanUrun = "-";
 
+        // 1) Sipariş tarafı: iptalleri cirodan düşüp en çok satan ürünü gruplayarak buluyoruz
         if (siparisServisi != null) {
             var tumSiparisler = siparisServisi.tumSiparisler();
             toplamSiparis = tumSiparisler.size();
@@ -1105,6 +1138,7 @@ public class OyunSunucusu {
                     .orElse("-");
         }
 
+        // 2) Turnuva tarafı: toplam turnuva ve katılımcı sayısını topluyoruz
         int turnuvaSayisi = 0;
         int toplamKatilimci = 0;
         if (turnuvaServisi != null) {
@@ -1115,6 +1149,7 @@ public class OyunSunucusu {
                     .sum();
         }
 
+        // 3) Masa tarafı: kapanan masalardan gelen toplam ücreti sipariş cirosuyla topluyoruz
         double toplamMasaCiro = 0.0;
         int kapananMasa = 0;
         if (masaServisi != null) {
@@ -1134,6 +1169,7 @@ public class OyunSunucusu {
 
     // --- YARDIMCI METOTLAR ---
 
+    // Kullanıcının giriş yapmadan diğer komutları çağırmasını engeller
     private boolean girisKontrol(IstemciBaglantisi kaynak) {
         if (kullaniciServisi != null && !kaynak.isGirisYapildi()) {
             kaynak.mesajGonder(new MesajPaketi(KomutTipi.HATA, "SUNUCU", kaynak.getKullaniciAdi(), "Once giris yapmalisiniz."));

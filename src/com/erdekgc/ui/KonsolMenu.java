@@ -7,6 +7,7 @@ import com.erdekgc.network.OyunIstemcisi;
 import java.io.IOException;
 import java.util.Scanner;
 
+// Kullanıcıyla terminal üzerinden etkileşime girip sunucuya istek gönderen konsol arayüzü
 public class KonsolMenu {
     // ANSI Renk Kodlari
     private static final String RESET = "\u001B[0m";
@@ -20,6 +21,7 @@ public class KonsolMenu {
     private static final String WHITE = "\u001B[37m";
 
     private final OyunIstemcisi istemci;
+    // Bu bayraklar hem ana menü thread'i hem de ağ dinleyici thread tarafından kullanıldığı için volatile
     private volatile String aktifLobiId;
     private volatile String bekleyenLobiId;
     private volatile String sonDavetLobiId;
@@ -29,9 +31,11 @@ public class KonsolMenu {
 
     public KonsolMenu(String host, int port) {
         this.istemci = new OyunIstemcisi(host, port);
+        // Sunucudan paket geldiğinde otomatik olarak gelenPaketiYazdir metodu çalışacak
         this.istemci.setPaketDinleyici(this::gelenPaketiYazdir);
     }
 
+    // Bağlantıyı açar, önce giriş/kayıt döngüsünü çalıştırır, başarılıysa ana menüye geçer
     public void baslat() {
         Scanner scanner = new Scanner(System.in);
 
@@ -42,6 +46,7 @@ public class KonsolMenu {
             return;
         }
 
+        // Giriş yapılana kadar kullanıcıyı başlangıç ekranında tutuyoruz
         String kullaniciAdi = null;
         while (!girisBasarili) {
             System.out.println(CYAN + BOLD + "\n========================================" + RESET);
@@ -59,6 +64,7 @@ public class KonsolMenu {
                 return;
             } else if ("2".equals(baslangicSecim)) {
                 kayitOlEkrani(scanner);
+                // Sunucudan kayıt cevabının ekrana düşmesi için kısa bir bekleme
                 try {
                     Thread.sleep(250);
                 } catch (InterruptedException e) {
@@ -83,6 +89,7 @@ public class KonsolMenu {
             girisBasarili = false;
             istemci.girisYap(kullaniciAdi, sifre);
 
+            // Dinleyici thread'den giriş cevabı gelene kadar en fazla 2 saniye (20 x 100ms) bekliyoruz
             int beklemeSayaci = 0;
             while (!girisYanitiGeldi && beklemeSayaci < 20) {
                 try {
@@ -99,6 +106,7 @@ public class KonsolMenu {
             }
         }
 
+        // Giriş başarılı olduktan sonraki ana işlem döngüsü
         boolean calisiyor = true;
         while (calisiyor) {
             menuyuYazdir(kullaniciAdi);
@@ -156,7 +164,7 @@ public class KonsolMenu {
                     } else {
                         String hedefId = sonDavetLobiId;
                         sonDavetLobiId = null;
-                        bekleyenLobiId = hedefId;
+                        bekleyenLobiId = hedefId; // Sunucu onaylarsa aktifLobiId buna eşitlenecek
                         istemci.lobiyeKatil(hedefId);
                     }
                 }
@@ -170,6 +178,7 @@ public class KonsolMenu {
         }
     }
 
+    // Kullanıcının rolüne ve aktif lobi/davet durumuna göre terminal menüsünü çizer
     private void menuyuYazdir(String kullaniciAdi) {
         String lobiDurumu = (aktifLobiId == null) ? (YELLOW + "Yok" + RESET) : (GREEN + aktifLobiId + RESET);
         System.out.println(CYAN + BOLD + "\n============================================================" + RESET);
@@ -476,6 +485,7 @@ public class KonsolMenu {
         }
     }
 
+    // İstemci tarafında hızlı yetki kontrolü (asıl güvenlik kontrolü zaten sunucuda da yapılıyor)
     private boolean adminKontrol() {
         if (!adminMi) {
             System.out.println(RED + BOLD + "[YETKI HATASI] " + RESET
@@ -518,10 +528,12 @@ public class KonsolMenu {
         }
     }
 
+    // Dinleyici thread'den gelen paketleri konsola basarken satırlar karışmasın diye synchronized
     private synchronized void gelenPaketiYazdir(MesajPaketi paket) {
         System.out.println();
         String icerik = paket.getIcerik() == null ? "" : paket.getIcerik();
 
+        // Giriş cevabı geldiğinde bayrakları ve admin bilgisini güncelliyoruz
         if (!girisBasarili) {
             if (paket.getKomut() == KomutTipi.BASARILI && icerik.startsWith("Giris basarili")) {
                 girisBasarili = true;
@@ -533,6 +545,7 @@ public class KonsolMenu {
             }
         }
 
+        // Liste tipi cevaplar " ; " ile ayrılmış geldiği için alt alta madde madde yazdırıyoruz
         if (paket.getKomut() == KomutTipi.LOBI_LISTELE
                 || paket.getKomut() == KomutTipi.MASA_LISTELE
                 || paket.getKomut() == KomutTipi.URUN_LISTELE
@@ -548,6 +561,7 @@ public class KonsolMenu {
             return;
         }
 
+        // Lobi oluşturma/katılma isteği onaylanırsa bekleyen ID'yi aktif lobi yapıyoruz
         if (paket.getKomut() == KomutTipi.BASARILI && bekleyenLobiId != null) {
             aktifLobiId = bekleyenLobiId;
             bekleyenLobiId = null;
@@ -555,6 +569,7 @@ public class KonsolMenu {
             bekleyenLobiId = null;
         }
 
+        // Lobi daveti gelirse ID'yi kaydedip kullanıcıya hızlı kabul ('k') uyarısı gösteriyoruz
         if (paket.getKomut() == KomutTipi.LOBI_DAVET_GONDER) {
             sonDavetLobiId = icerik.trim();
             System.out.println(YELLOW + BOLD + "\n[DAVET] " + paket.getGonderen()
